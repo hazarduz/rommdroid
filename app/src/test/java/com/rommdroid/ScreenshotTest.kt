@@ -1,0 +1,203 @@
+package com.rommdroid
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.rommdroid.data.ConnectionState
+import com.rommdroid.data.Game
+import com.rommdroid.data.GameSource
+import com.rommdroid.data.LibraryState
+import com.rommdroid.data.PadStyle
+import com.rommdroid.data.Platforms
+import com.rommdroid.data.RecentEntry
+import com.rommdroid.data.SettingsState
+import com.rommdroid.game.VirtualGamepadView
+import com.rommdroid.ui.LaunchCard
+import com.rommdroid.ui.LaunchState
+import com.rommdroid.ui.components.retroBackdrop
+import com.rommdroid.ui.screens.GameDetailScreen
+import com.rommdroid.ui.screens.HomeScreen
+import com.rommdroid.ui.screens.OnboardingScreen
+import com.rommdroid.ui.screens.PlatformScreen
+import com.rommdroid.ui.screens.SearchScreen
+import com.rommdroid.ui.screens.SettingsScreen
+import com.rommdroid.ui.screens.SystemsScreen
+import com.rommdroid.ui.theme.RomMDroidTheme
+import com.rommdroid.ui.theme.Retro
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Renders the real Compose screens with sample data into docs/screenshots. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    private val out = File(System.getProperty("screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
+
+    private fun g(title: String, p: String, src: GameSource = GameSource.ROMM, year: Int? = null, summary: String? = null, genres: List<String> = emptyList(), region: String? = "USA") = Game(
+        key = "${src.name}:$p:$title", title = title, platformId = p, source = src, fileName = "$title.${Platforms.byId(p)!!.extensions.firstOrNull() ?: "chd"}",
+        sizeBytes = (title.length * 131_072L), rommId = title.length * 7, year = year, summary = summary, genres = genres, regions = listOfNotNull(region),
+    )
+
+    private val games = listOf(
+        g("Pixel Quest", "gb", year = 1991), g("Lunar Courier", "gb", GameSource.LOCAL, 1993), g("Mole Patrol", "gb", year = 1990),
+        g("Tiny Knights DX", "gbc", year = 1999), g("Garden Hero", "gbc", GameSource.LOCAL, 2000),
+        g("Neon Rally", "md", year = 1992), g("Blast Cadets", "md", GameSource.LOCAL, 1993), g("Harbor Ninja", "md", year = 1991),
+        g("Sky Pirates", "sms", year = 1988), g("Crystal Maze", "sms", GameSource.LOCAL, 1989),
+        g("Starfall Tactics", "gba", year = 2003), g("Comet Kart", "gba", GameSource.LOCAL, 2002), g("Robo Garden", "gba", year = 2004),
+        g("Stylus Detectives", "nds", year = 2007), g("Twin Screen Golf", "nds", GameSource.LOCAL, 2006),
+        g("Pocket Ranger 3D", "3ds", year = 2014),
+        g("Midnight Circuit", "psx", year = 1997, genres = listOf("Racing", "Arcade"),
+            summary = "Tear through neon-lit city streets after dark in this arcade racer. Twelve tracks, split-screen duels and a soundtrack of pounding synth make every lap feel like the final one."),
+        g("Echoes of Aster", "psx", GameSource.LOCAL, 1999), g("Tower Diver", "psx", year = 1998),
+        g("Valley Story", "snes", year = 1994), g("Ninja Twins", "nes", GameSource.LOCAL, 1988),
+    )
+    private val recents = listOf("Midnight Circuit", "Starfall Tactics", "Pixel Quest", "Neon Rally", "Stylus Detectives", "Sky Pirates").mapIndexed { i, t ->
+        RecentEntry(games.first { it.title == t }, 1_000_000L - i)
+    }
+    private val lib = LibraryState(
+        local = games.filter { it.source == GameSource.LOCAL },
+        romm = games.filter { it.source == GameSource.ROMM },
+        rommRecent = games.filter { it.source == GameSource.ROMM }.shuffled(java.util.Random(4)).take(8),
+        recents = recents,
+        connection = ConnectionState.Connected("4.4.0", "player1"),
+        downloaded = setOf(games.first { it.title == "Starfall Tactics" }.key, games.first { it.title == "Pixel Quest" }.key),
+        downloads = mapOf(games.first { it.title == "Mole Patrol" }.key to 0.42f),
+    )
+    private val settings = SettingsState(rommUrl = "http://192.168.1.20:8080", rommUser = "player1", rommPassword = "secret", romFolders = listOf("content://com.android.externalstorage.documents/tree/primary%3ARoms"), onboarded = true)
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        rule.setContent { RomMDroidTheme { content() } }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.waitForIdle()
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bmp))
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Composable
+    private fun Phone(route: String, content: @Composable () -> Unit) {
+        Scaffold(containerColor = Retro.Night, bottomBar = { BottomNav(route) {} }) { pad ->
+            Box(Modifier.fillMaxSize().retroBackdrop().padding(pad)) { content() }
+        }
+    }
+
+    @Test fun home() = shot("01_home") { Phone("home") { HomeScreen(lib, {}, {}, {}, {}, {}, {}) } }
+    @Test fun systems() = shot("02_systems") { Phone("systems") { SystemsScreen(lib) {} } }
+    @Test fun platformGb() = shot("03_platform_gameboy") { Phone("x") { PlatformScreen(Platforms.byId("gb")!!, lib, settings, null, {}, {}) } }
+    @Test fun platformMd() = shot("04_platform_megadrive") { Phone("x") { PlatformScreen(Platforms.byId("md")!!, lib, settings, com.rommdroid.data.CoreManager.CoreState.Ready, {}, {}) } }
+    @Test fun detailPsx() = shot("05_game_detail_ps1") {
+        Box(Modifier.fillMaxSize().retroBackdrop()) { GameDetailScreen(games.first { it.title == "Midnight Circuit" }, lib, settings, {}, {}, {}, {}, {}) }
+    }
+    @Test fun detailNds() = shot("06_game_detail_ds") {
+        Box(Modifier.fillMaxSize().retroBackdrop()) { GameDetailScreen(games.first { it.title == "Twin Screen Golf" }, lib, settings, {}, {}, {}, {}, {}) }
+    }
+    @Test fun search() = shot("07_search") { Phone("search") { SearchScreen(lib) {} } }
+    @Test fun settingsScreen() = shot("08_settings") {
+        Phone("settings") { SettingsScreen(settings, lib.connection, emptyMap(), "arm64-v8a", listOf("scph5501.bin"), {}, { _, _, _ -> Result.success(null) }, {}, {}, {}, {}) }
+    }
+    @Test fun onboarding() = shot("09_onboarding") {
+        Box(Modifier.fillMaxSize().retroBackdrop()) { OnboardingScreen(SettingsState(), ConnectionState.NotConfigured, {}, { _, _, _ -> Result.success(null) }, {}, {}) }
+    }
+    @Test fun launching() = shot("10_launching") {
+        Phone("home") { HomeScreen(lib, {}, {}, {}, {}, {}, {}) }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).padding(32.dp), contentAlignment = Alignment.Center) {
+            LaunchCard(LaunchState.Working(games.first { it.title == "Neon Rally" }, "Downloading from RomM", 0.63f)) {}
+        }
+    }
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletHome() = shot("11_tablet_home") {
+        Row(Modifier.fillMaxSize().retroBackdrop()) {
+            SideNav("home") {}
+            Box(Modifier.weight(1f)) { HomeScreen(lib, {}, {}, {}, {}, {}, {}) }
+        }
+    }
+
+    // ---- In-game overlay (real VirtualGamepadView over a stand-in game picture) ----
+
+    @Composable
+    private fun InGame(style: PadStyle, portrait: Boolean, faded: Boolean = false, gameFraction: Float = 0.5f) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(if (portrait) Modifier.fillMaxWidth().fillMaxHeight(gameFraction) else Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                FakeGamePicture(style, Modifier.fillMaxHeight().padding(vertical = if (portrait) 8.dp else 0.dp))
+            }
+            AndroidView(
+                factory = { VirtualGamepadView(it).apply { this.style = style } },
+                modifier = Modifier.fillMaxSize().alpha(if (faded) 0f else 0.75f),
+            )
+            Row(Modifier.align(Alignment.TopCenter).padding(top = 6.dp).alpha(if (faded) 0.25f else 1f).clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.45f))) {
+                Icon(Icons.Filled.Menu, null, tint = Color.White, modifier = Modifier.padding(11.dp).size(22.dp))
+                Icon(Icons.Filled.VisibilityOff, null, tint = Color.White, modifier = Modifier.padding(11.dp).size(22.dp))
+            }
+        }
+    }
+
+    @Composable
+    private fun FakeGamePicture(style: PadStyle, modifier: Modifier) {
+        val dual = style == PadStyle.NDS
+        val aspect = when (style) { PadStyle.NDS -> 256f / 384f; PadStyle.GAMEBOY -> 160f / 144f; PadStyle.GBA -> 240f / 160f; else -> 4f / 3f }
+        val dmg = style == PadStyle.GAMEBOY
+        Canvas(modifier.then(Modifier.fillMaxHeight()).then(Modifier.aspectRatioCompat(aspect))) {
+            val w = size.width; val h = size.height
+            fun scene(top: Float, hh: Float, sky: Color, ground: Color, accent: Color) {
+                drawRect(sky, Offset(0f, top), Size(w, hh))
+                val px = w / 32
+                for (i in 0 until 32) { val col = 3 + (i * 7 % 5); drawRect(ground, Offset(i * px, top + hh - col * px), Size(px, col * px)) }
+                drawRect(accent, Offset(w * 0.3f, top + hh - 9 * px), Size(px * 2, px * 3))
+                drawRect(Color.White.copy(alpha = 0.9f), Offset(w * 0.62f, top + hh * 0.18f), Size(px * 5, px * 2))
+                drawRect(Color.White.copy(alpha = 0.9f), Offset(w * 0.12f, top + hh * 0.28f), Size(px * 4, px * 2))
+            }
+            if (dmg) scene(0f, h, Color(0xFF9BBC0F), Color(0xFF306230), Color(0xFF0F380F))
+            else if (dual) { scene(0f, h / 2 - 2, Color(0xFF6FC3FF), Color(0xFF3D8B37), Color(0xFFE53935)); drawRect(Color(0xFF20232B), Offset(0f, h / 2 + 2), Size(w, h / 2 - 2)); drawRect(Color(0xFFDDE7F0), Offset(w * 0.1f, h * 0.6f), Size(w * 0.8f, h * 0.3f)) }
+            else scene(0f, h, Color(0xFF2B2E7A), Color(0xFF7A3E9D), Color(0xFFFFC145))
+        }
+    }
+
+    private fun Modifier.aspectRatioCompat(r: Float) = this.then(Modifier.aspectRatio(r, matchHeightConstraintsFirst = true))
+
+    @Test fun gameGbPortrait() = shot("12_ingame_gameboy_portrait") { InGame(PadStyle.GAMEBOY, portrait = true) }
+    @Test fun gameNdsPortrait() = shot("13_ingame_ds_portrait") { InGame(PadStyle.NDS, portrait = true, gameFraction = 0.62f) }
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    @Test fun gameMdLandscape() = shot("14_ingame_megadrive_landscape") { InGame(PadStyle.MEGADRIVE, portrait = false) }
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    @Test fun gamePsxLandscape() = shot("15_ingame_ps1_landscape") { InGame(PadStyle.PSX, portrait = false) }
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    @Test fun gameGbaLandscape() = shot("16_ingame_gba_landscape") { InGame(PadStyle.GBA, portrait = false) }
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    @Test fun gameSmsHidden() = shot("17_ingame_sms_autohidden") { InGame(PadStyle.SMS, portrait = false, faded = true) }
+}

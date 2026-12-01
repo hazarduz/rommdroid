@@ -1,0 +1,228 @@
+package com.rommdroid
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.rommdroid.data.Platforms
+import com.rommdroid.ui.AppViewModel
+import com.rommdroid.ui.LaunchDialog
+import com.rommdroid.ui.components.EmptyState
+import com.rommdroid.ui.components.retroBackdrop
+import com.rommdroid.ui.screens.GameDetailScreen
+import com.rommdroid.ui.screens.HomeScreen
+import com.rommdroid.ui.screens.OnboardingScreen
+import com.rommdroid.ui.screens.PlatformScreen
+import com.rommdroid.ui.screens.SearchScreen
+import com.rommdroid.ui.screens.SettingsScreen
+import com.rommdroid.ui.screens.SystemsScreen
+import com.rommdroid.ui.theme.LabelFont
+import com.rommdroid.ui.theme.RomMDroidTheme
+import com.rommdroid.ui.theme.Retro
+import kotlinx.coroutines.flow.MutableSharedFlow
+import java.io.File
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private val tabs = listOf(
+    Tab("home", "Home", Icons.Filled.Home),
+    Tab("systems", "Systems", Icons.Filled.Apps),
+    Tab("search", "Search", Icons.Filled.Search),
+    Tab("settings", "Settings", Icons.Filled.Settings),
+)
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+    private val shoulder = MutableSharedFlow<Int>(extraBufferCapacity = 4)
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            vm.updateSettings { s -> s.copy(romFolders = (s.romFolders + uri.toString()).distinct()) }
+        }
+    }
+
+    private val biosVersion = mutableStateOf(0)
+    private val pickBios = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val sys = vm.repo.files.systemDir
+        uris.forEach { uri ->
+            runCatching {
+                val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return@runCatching
+                contentResolver.openInputStream(uri)?.use { input -> File(sys, name).outputStream().use { input.copyTo(it) } }
+            }
+        }
+        biosVersion.value++
+    }
+
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            RomMDroidTheme {
+                val nav = rememberNavController()
+                val lib by vm.library.collectAsStateWithLifecycle()
+                val settings by vm.settingsState.collectAsStateWithLifecycle()
+                val cores by vm.coreStates.collectAsStateWithLifecycle()
+                val launch by vm.launch.collectAsStateWithLifecycle()
+                val wide = calculateWindowSizeClass(this).widthSizeClass != WindowWidthSizeClass.Compact
+                val backStack by nav.currentBackStackEntryAsState()
+                val route = backStack?.destination?.route
+                val showNav = route in tabs.map { it.route }
+
+                LaunchedEffect(Unit) {
+                    shoulder.collect { dir ->
+                        val i = tabs.indexOfFirst { it.route == nav.currentDestination?.route }
+                        if (i >= 0) nav.goTab(tabs[(i + dir + tabs.size) % tabs.size].route)
+                    }
+                }
+
+                val start = if (settings.onboarded) "home" else "onboarding"
+                Scaffold(
+                    containerColor = Retro.Night,
+                    bottomBar = { if (showNav && !wide) BottomNav(route) { nav.goTab(it) } },
+                ) { pad ->
+                    Row(Modifier.fillMaxSize().retroBackdrop().padding(pad)) {
+                        if (showNav && wide) SideNav(route) { nav.goTab(it) }
+                        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            NavHost(nav, startDestination = start) {
+                                composable("onboarding") {
+                                    OnboardingScreen(settings, lib.connection, vm::updateSettings, vm::testRomm, { pickFolder.launch(null) }) {
+                                        nav.navigate("home") { popUpTo("onboarding") { inclusive = true } }
+                                    }
+                                }
+                                composable("home") {
+                                    HomeScreen(
+                                        lib,
+                                        onPlatform = { nav.navigate("platform/${it.id}") },
+                                        onGame = { nav.navigate("game/${Uri.encode(it.key)}") },
+                                        onPlay = { vm.play(this@MainActivity, it) },
+                                        onSettings = { nav.goTab("settings") },
+                                        onRefresh = vm::refresh,
+                                        onAllSystems = { nav.goTab("systems") },
+                                    )
+                                }
+                                composable("systems") { SystemsScreen(lib) { nav.navigate("platform/${it.id}") } }
+                                composable("search") { SearchScreen(lib) { nav.navigate("game/${Uri.encode(it.key)}") } }
+                                composable("settings") {
+                                    val bios = remember(biosVersion.value) { vm.repo.files.systemDir.list()?.sorted() ?: emptyList() }
+                                    SettingsScreen(
+                                        settings, lib.connection, cores, vm.cores.abi, bios,
+                                        onUpdate = vm::updateSettings, onTestRomm = vm::testRomm,
+                                        onAddFolder = { pickFolder.launch(null) }, onImportBios = { pickBios.launch(arrayOf("*/*")) },
+                                        onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
+                                    )
+                                }
+                                composable("platform/{id}") { e ->
+                                    val p = Platforms.byId(e.arguments?.getString("id") ?: "")
+                                    if (p == null) EmptyState("Unknown system", "") else
+                                        PlatformScreen(p, lib, settings, p.core?.let { cores[it] }, onBack = { nav.popBackStack() }) {
+                                            nav.navigate("game/${Uri.encode(it.key)}")
+                                        }
+                                }
+                                composable("game/{key}") { e ->
+                                    val key = Uri.decode(e.arguments?.getString("key") ?: "")
+                                    val game = lib.find(key)
+                                    if (game == null) EmptyState("Game not found", "It may have been removed from its source.")
+                                    else GameDetailScreen(
+                                        game, lib, settings,
+                                        onBack = { nav.popBackStack() },
+                                        onPlay = { vm.play(this@MainActivity, game) },
+                                        onPlayExternal = { vm.play(this@MainActivity, game, forceExternal = true) },
+                                        onDownload = { vm.repo.download(game) },
+                                        onDelete = { vm.repo.deleteDownload(game) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                LaunchDialog(launch, vm::dismissLaunch)
+            }
+        }
+    }
+
+    /** L1 / R1 on a controller switch between the main tabs. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_BUTTON_L1 -> { shoulder.tryEmit(-1); return true }
+            KeyEvent.KEYCODE_BUTTON_R1 -> { shoulder.tryEmit(1); return true }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+}
+
+private fun NavHostController.goTab(route: String) = navigate(route) {
+    popUpTo("home") { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+@Composable
+internal fun BottomNav(route: String?, onSelect: (String) -> Unit) {
+    NavigationBar(containerColor = Retro.Panel) {
+        tabs.forEach { t ->
+            NavigationBarItem(
+                selected = route == t.route, onClick = { onSelect(t.route) },
+                icon = { Icon(t.icon, t.label) },
+                label = { Text(t.label.uppercase(), fontFamily = LabelFont, fontSize = 10.sp) },
+                colors = NavigationBarItemDefaults.colors(selectedIconColor = Retro.Night, indicatorColor = Retro.Mint, selectedTextColor = Retro.Mint, unselectedIconColor = Retro.InkDim, unselectedTextColor = Retro.InkDim),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SideNav(route: String?, onSelect: (String) -> Unit) {
+    NavigationRail(containerColor = Retro.Panel.copy(alpha = 0.9f), header = { com.rommdroid.ui.screens.LogoMark() }) {
+        tabs.forEach { t ->
+            NavigationRailItem(
+                selected = route == t.route, onClick = { onSelect(t.route) },
+                icon = { Icon(t.icon, t.label) },
+                label = { Text(t.label.uppercase(), fontFamily = LabelFont, fontSize = 10.sp) },
+                colors = NavigationRailItemDefaults.colors(selectedIconColor = Retro.Night, indicatorColor = Retro.Mint, selectedTextColor = Retro.Mint, unselectedIconColor = Retro.InkDim, unselectedTextColor = Color(0xFF9A98B3)),
+            )
+        }
+    }
+}

@@ -1,0 +1,120 @@
+package com.rommdroid.ui
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.rommdroid.RomMDroidApp
+import com.rommdroid.data.CoreManager
+import com.rommdroid.data.Game
+import com.rommdroid.data.GameSource
+import com.rommdroid.data.LibraryState
+import com.rommdroid.data.SettingsState
+import com.rommdroid.game.GameActivity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+sealed interface LaunchState {
+    data object Idle : LaunchState
+    data class Working(val game: Game, val step: String, val progress: Float?) : LaunchState
+    data class Failed(val game: Game, val message: String) : LaunchState
+}
+
+class AppViewModel : ViewModel() {
+    private val app = RomMDroidApp.instance
+    val repo = app.repo
+    val settings = app.settings
+    val cores = app.cores
+
+    val library: StateFlow<LibraryState> = repo.state
+    val settingsState: StateFlow<SettingsState> = settings.state
+    val coreStates: StateFlow<Map<String, CoreManager.CoreState>> = cores.states
+
+    private val _launch = MutableStateFlow<LaunchState>(LaunchState.Idle)
+    val launch: StateFlow<LaunchState> = _launch.asStateFlow()
+
+    fun dismissLaunch() { _launch.value = LaunchState.Idle }
+
+    fun refresh() = repo.refreshAll()
+
+    fun updateSettings(block: (SettingsState) -> SettingsState) {
+        val before = settings.value
+        settings.update(block)
+        val after = settings.value
+        if (before.romFolders != after.romFolders) viewModelScope.launch { repo.scanLocal() }
+        if (before.rommUrl != after.rommUrl || before.rommUser != after.rommUser || before.rommPassword != after.rommPassword) {
+            viewModelScope.launch { repo.syncRomm() }
+        }
+    }
+
+    fun play(activity: Activity, game: Game, forceExternal: Boolean = false) {
+        if (_launch.value is LaunchState.Working) return
+        viewModelScope.launch {
+            try {
+                val platform = game.platform ?: error("Unknown platform")
+                // 1. Fetch from RomM if needed
+                if (game.source == GameSource.ROMM && !repo.files.isDownloaded(game)) {
+                    _launch.value = LaunchState.Working(game, "Downloading from RomM", 0f)
+                    val job = launch {
+                        repo.state.collect { s -> s.downloads[game.key]?.let { p -> _launch.value = LaunchState.Working(game, "Downloading from RomM", p.takeIf { it >= 0 }) } }
+                    }
+                    val result = suspendCancellableCoroutine { cont -> repo.download(game) { cont.resume(it) } }
+                    job.cancel()
+                    result.getOrThrow()
+                }
+                val useBuiltIn = !forceExternal && settings.value.useBuiltIn(platform)
+                if (useBuiltIn) {
+                    val core = platform.core!!
+                    if (!cores.isReady(core)) {
+                        _launch.value = LaunchState.Working(game, "Fetching ${platform.shortName} emulator core", 0f)
+                        val job = launch {
+                            cores.states.collect { m -> (m[core] as? CoreManager.CoreState.Downloading)?.let { _launch.value = LaunchState.Working(game, "Fetching ${platform.shortName} emulator core", it.progress) } }
+                        }
+                        try { cores.ensure(core) } finally { job.cancel() }
+                    }
+                    _launch.value = LaunchState.Working(game, "Preparing game", null)
+                    val file = repo.files.playableFile(game)
+                    repo.markPlayed(game)
+                    _launch.value = LaunchState.Idle
+                    activity.startActivity(GameActivity.intent(activity, game, file.absolutePath, cores.file(core).absolutePath))
+                } else {
+                    _launch.value = LaunchState.Working(game, "Opening external emulator", null)
+                    val uri: Uri = if (game.source == GameSource.LOCAL) {
+                        Uri.parse(game.localUri)
+                    } else {
+                        val f = repo.files.playableFile(game)
+                        FileProvider.getUriForFile(activity, activity.packageName + ".files", f)
+                    }
+                    val view = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/octet-stream")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    repo.markPlayed(game)
+                    _launch.value = LaunchState.Idle
+                    try {
+                        activity.startActivity(Intent.createChooser(view, "Play ${game.title} with…"))
+                    } catch (e: ActivityNotFoundException) {
+                        error("No emulator app is installed that can open this file.")
+                    }
+                }
+            } catch (e: Exception) {
+                _launch.value = LaunchState.Failed(game, e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun downloadCore(core: String) = viewModelScope.launch { runCatching { cores.ensure(core) } }
+    fun deleteCore(core: String) = cores.delete(core)
+
+    suspend fun testRomm(url: String, user: String, pass: String) = repo.testRomm(url, user, pass)
+
+    suspend fun awaitLibrary() = library.first()
+}
