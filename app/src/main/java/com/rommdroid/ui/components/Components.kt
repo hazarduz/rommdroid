@@ -143,6 +143,16 @@ fun PixelButton(
     }
 }
 
+/** Where saved RomM artwork lives; null in previews and tests. */
+val LocalArtwork = androidx.compose.runtime.staticCompositionLocalOf<com.rommdroid.data.ArtworkCache?> { null }
+
+/** The saved copy of an image when there is one, else its URL. */
+@Composable
+fun artworkModel(url: String?): Any? {
+    val cache = LocalArtwork.current
+    return url?.let { cache?.local(it) ?: it }
+}
+
 /** Game cover: real artwork when available, otherwise generated media art for the platform. */
 @Composable
 fun GameCover(game: Game, modifier: Modifier = Modifier) {
@@ -150,7 +160,7 @@ fun GameCover(game: Game, modifier: Modifier = Modifier) {
     Box(modifier) {
         if (game.coverUrl != null) {
             SubcomposeAsyncImage(
-                model = game.coverUrl,
+                model = artworkModel(game.coverUrl),
                 contentDescription = game.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

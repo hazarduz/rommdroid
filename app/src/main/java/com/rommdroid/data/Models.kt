@@ -22,8 +22,22 @@ data class Game(
     val genres: List<String> = emptyList(),
     val regions: List<String> = emptyList(),
     val multiFile: Boolean = false,
+    // Extra metadata synced from RomM.
+    val developer: String? = null,
+    val publisher: String? = null,
+    val franchise: String? = null,
+    val players: String? = null,
+    /** 0–100, as RomM reports it. */
+    val rating: Float? = null,
+    val ageRating: String? = null,
+    val screenshots: List<String> = emptyList(),
+    /** Lower-case hex hashes of the rom file(s), from RomM. */
+    val hashes: List<String> = emptyList(),
+    /** For a local game: the RomM game its info and artwork come from. */
+    val matchedRommId: Int? = null,
 ) {
     val platform: Platform? get() = Platforms.byId(platformId)
+    val hasRommInfo: Boolean get() = source == GameSource.ROMM || matchedRommId != null
 }
 
 @Serializable

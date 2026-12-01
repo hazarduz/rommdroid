@@ -19,6 +19,7 @@ Requires Android 7.0 or later. 64-bit ARM devices get the best core selection.
 ## Features
 
 - **Two sources, one shelf** – local folders (via the system folder picker, no broad storage permission) and RomM (platforms, covers, summaries, downloads on demand).
+- **Artwork & info from RomM, automatically** – every sync pulls cover art, descriptions, year, genres, developer/publisher, players, rating and screenshots from RomM, and saves the covers on the device so the shelf looks complete offline. Games in your **local folders** get the same artwork and info when they match a RomM entry (same file name, same name without region tags, or the same CRC32 for cartridge games). Settings → *Artwork & info from RomM* has on/off switches, Wi-Fi only, *Sync now* and *Re-download*.
 - **Built-in emulation** – the emulator core for a system is downloaded from the official libretro buildbot the first time you play it, and kept for next time.
 - **Touch controls** styled per system (Game Boy, Mega Drive 6-button, PlayStation shapes, DS, N64 analog stick…):
   - fade out after **10 seconds** without touches (Settings → Touch controls: Never/5/10/15/30 s); any touch brings them back,

@@ -31,7 +31,12 @@ data class LibraryState(
     val downloads: Map<String, Float> = emptyMap(),
     val downloaded: Set<String> = emptySet(),
     val lastError: String? = null,
+    /** Cover art being saved for offline use: done / total (total 0 = nothing to do). */
+    val artworkDone: Int = 0,
+    val artworkTotal: Int = 0,
+    val artworkSaved: Int = 0,
 ) {
+    val matchedLocal: Int get() = local.count { it.matchedRommId != null }
     val all: List<Game> get() = local + romm
     fun gamesFor(platformId: String) = all.filter { it.platformId == platformId }
     fun countFor(platformId: String) = all.count { it.platformId == platformId }
@@ -45,6 +50,8 @@ class LibraryRepository(
     private val romm: RommClient,
     private val localLib: LocalLibrary,
     val files: GameFiles,
+    val artwork: ArtworkCache,
+    private val matcher: MetadataMatcher,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val json = Json { ignoreUnknownKeys = true }
@@ -52,6 +59,9 @@ class LibraryRepository(
     private val _state = MutableStateFlow(LibraryState())
     val state: StateFlow<LibraryState> = _state.asStateFlow()
     private val syncLock = Mutex()
+    private val metaLock = Mutex()
+    /** What the folder scan found, before RomM info is added. */
+    @Volatile private var scanned: List<Game> = emptyList()
 
     init {
         scope.launch {
@@ -60,7 +70,8 @@ class LibraryRepository(
             val recents = runCatching {
                 json.decodeFromString(ListSerializer(RecentEntry.serializer()), File(cacheDir, "recents.json").readText())
             }.getOrDefault(emptyList())
-            _state.update { it.copy(local = local, romm = rommGames, recents = recents) }
+            scanned = local.map { it.stripRommInfo() }
+            _state.update { it.copy(local = local, romm = rommGames, recents = recents, artworkSaved = artwork.count()) }
             refreshDownloaded()
             refreshAll()
         }
@@ -77,12 +88,50 @@ class LibraryRepository(
 
     suspend fun scanLocal() {
         _state.update { it.copy(scanning = true) }
-        val games = runCatching { localLib.scan(settings.value.romFolders) }.getOrDefault(_state.value.local)
-        writeList("local.json", games)
-        _state.update { it.copy(local = games, scanning = false) }
+        val games = runCatching { localLib.scan(settings.value.romFolders) }.getOrDefault(scanned)
+        scanned = games
+        _state.update { it.copy(scanning = false) }
+        applyMetadata()
     }
 
-    suspend fun syncRomm() = syncLock.withLock {
+    /**
+     * Copies RomM artwork and info onto matching local games, then saves cover art
+     * to the device. Runs after every folder scan and RomM sync, and when the settings change.
+     */
+    suspend fun applyMetadata(syncedFresh: Boolean = false): Unit = metaLock.withLock {
+        val s = settings.value
+        val useRomm = s.rommMetadata && s.rommConfigured
+        val local = if (useRomm && s.matchLocal) matcher.enrich(scanned, _state.value.romm, useHashes = true)
+            else scanned.map { it.stripRommInfo() }
+        writeList("local.json", local)
+        _state.update { it.copy(local = local) }
+        if (!useRomm) return@withLock
+        val st = _state.value
+        val covers = (st.romm + st.local + st.rommRecent + st.recents.map { it.game }).mapNotNull { it.coverUrl }.toSet()
+        if (syncedFresh) artwork.prune(covers)
+        if (s.wifiOnlyDownloads && isMetered()) {
+            _state.update { it.copy(artworkSaved = artwork.count()) }
+            return@withLock
+        }
+        artwork.prefetch(covers, headers = { url -> if (rommConfig()?.let { url.startsWith(it.baseUrl) } == true) coverHeaders() else emptyMap() }) { done, total ->
+            _state.update { it.copy(artworkDone = done, artworkTotal = total) }
+        }
+        _state.update { it.copy(artworkDone = 0, artworkTotal = 0, artworkSaved = artwork.count()) }
+    }
+
+    fun refreshMetadata() { scope.launch { applyMetadata() } }
+
+    fun clearArtwork() {
+        artwork.clear()
+        _state.update { it.copy(artworkSaved = 0) }
+        refreshMetadata()
+    }
+
+    private fun isMetered(): Boolean = runCatching {
+        (context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).isActiveNetworkMetered
+    }.getOrDefault(false)
+
+    suspend fun syncRomm(): Unit = syncLock.withLock {
         val cfg = rommConfig()
         if (cfg == null) {
             _state.update { it.copy(connection = ConnectionState.NotConfigured, romm = emptyList(), rommPlatforms = emptyList(), rommRecent = emptyList()) }
@@ -100,6 +149,7 @@ class LibraryRepository(
             writeList("romm.json", games)
             _state.update { it.copy(romm = games, rommRecent = recent, syncing = false, lastError = null) }
             refreshDownloaded()
+            scope.launch { applyMetadata(syncedFresh = true) }
         } catch (e: Exception) {
             _state.update { it.copy(syncing = false, connection = ConnectionState.Failed(e.message ?: e.javaClass.simpleName)) }
         }

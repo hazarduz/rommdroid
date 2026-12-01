@@ -94,6 +94,8 @@ fun GameDetailScreen(
                             game.regions.forEach { PixelChip(it, Retro.Amber) }
                             game.genres.take(3).forEach { PixelChip(it, Retro.Violet) }
                             PixelChip(if (game.source == GameSource.LOCAL) "On device" else if (downloaded) "Downloaded" else "In RomM", if (game.source == GameSource.LOCAL || downloaded) Retro.Mint else Retro.Violet)
+                            if (game.source == GameSource.LOCAL && game.matchedRommId != null) PixelChip("Info from RomM", Retro.Violet)
+                            game.rating?.let { PixelChip("★ ${(it / 10f).let { r -> String.format(java.util.Locale.US, "%.1f", r) }}", Retro.Amber) }
                         }
                     }
                 }
@@ -128,13 +130,37 @@ fun GameDetailScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(game.summary, style = MaterialTheme.typography.bodyMedium, color = Retro.Ink, modifier = Modifier.widthIn(max = 720.dp))
                 }
+                if (game.screenshots.isNotEmpty()) {
+                    Spacer(Modifier.height(24.dp))
+                    Text("SCREENSHOTS", fontFamily = PixelFont, fontSize = 11.sp, color = Retro.Mint)
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(game.screenshots.size) { i ->
+                            coil.compose.AsyncImage(
+                                model = com.rommdroid.ui.components.artworkModel(game.screenshots[i]),
+                                contentDescription = "Screenshot ${i + 1} of ${game.title}",
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.height(140.dp).aspectRatio(4f / 3f).clip(RoundedCornerShape(10.dp)).background(Retro.Panel).border(1.dp, Retro.Line, RoundedCornerShape(10.dp)),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(24.dp))
                 Text("DETAILS", fontFamily = PixelFont, fontSize = 11.sp, color = Retro.Mint)
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Retro.Panel).border(1.dp, Retro.Line, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                    game.developer?.let { DetailRow("Developer", it) }
+                    game.publisher?.takeIf { it != game.developer }?.let { DetailRow("Publisher", it) }
+                    game.franchise?.let { DetailRow("Series", it) }
+                    game.players?.let { DetailRow("Players", it) }
+                    game.ageRating?.let { DetailRow("Rated", it) }
                     DetailRow("File", game.fileName)
                     if (game.sizeBytes > 0) DetailRow("Size", humanSize(game.sizeBytes))
-                    DetailRow("Source", if (game.source == GameSource.LOCAL) "Device folder" else "RomM #${game.rommId}")
+                    DetailRow("Source", when {
+                        game.source == GameSource.ROMM -> "RomM #${game.rommId}"
+                        game.matchedRommId != null -> "Device folder · info from RomM #${game.matchedRommId}"
+                        else -> "Device folder"
+                    })
                     DetailRow("Runs in", if (builtIn) "RomMDroid (${p.core} core)" else "External emulator app")
                     p.coreNote?.let { DetailRow("Note", it) }
                 }
@@ -147,7 +173,7 @@ fun GameDetailScreen(
 @Composable
 private fun DetailRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Text(label.uppercase(), fontFamily = LabelFont, fontSize = 11.sp, color = Retro.InkDim, modifier = Modifier.width(80.dp))
+        Text(label.uppercase(), fontFamily = LabelFont, fontSize = 11.sp, color = Retro.InkDim, modifier = Modifier.width(96.dp))
         Text(value, style = MaterialTheme.typography.bodySmall, color = Retro.Ink)
     }
 }

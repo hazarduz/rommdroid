@@ -50,6 +50,8 @@ class AppViewModel : ViewModel() {
         settings.update(block)
         val after = settings.value
         if (before.romFolders != after.romFolders) viewModelScope.launch { repo.scanLocal() }
+        else if (before.rommMetadata != after.rommMetadata || before.matchLocal != after.matchLocal ||
+            (before.wifiOnlyDownloads && !after.wifiOnlyDownloads)) repo.refreshMetadata()
         if (before.rommUrl != after.rommUrl || before.rommUser != after.rommUser || before.rommPassword != after.rommPassword) {
             viewModelScope.launch { repo.syncRomm() }
         }

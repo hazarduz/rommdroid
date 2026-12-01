@@ -79,10 +79,13 @@ class ScreenshotTest {
         g("Neon Rally", "md", year = 1992), g("Blast Cadets", "md", GameSource.LOCAL, 1993), g("Harbor Ninja", "md", year = 1991),
         g("Sky Pirates", "sms", year = 1988), g("Crystal Maze", "sms", GameSource.LOCAL, 1989),
         g("Starfall Tactics", "gba", year = 2003), g("Comet Kart", "gba", GameSource.LOCAL, 2002), g("Robo Garden", "gba", year = 2004),
-        g("Stylus Detectives", "nds", year = 2007), g("Twin Screen Golf", "nds", GameSource.LOCAL, 2006),
+        g("Stylus Detectives", "nds", year = 2007), g("Twin Screen Golf", "nds", GameSource.LOCAL, 2006).copy(matchedRommId = 31, developer = "Fairway Lab", players = "1-4", rating = 76f,
+            summary = "Tap to swing on the lower screen and watch the ball fly on the top one. Eighteen holes across six islands."),
         g("Pocket Ranger 3D", "3ds", year = 2014),
         g("Midnight Circuit", "psx", year = 1997, genres = listOf("Racing", "Arcade"),
-            summary = "Tear through neon-lit city streets after dark in this arcade racer. Twelve tracks, split-screen duels and a soundtrack of pounding synth make every lap feel like the final one."),
+            summary = "Tear through neon-lit city streets after dark in this arcade racer. Twelve tracks, split-screen duels and a soundtrack of pounding synth make every lap feel like the final one.").copy(
+            developer = "Afterglow Works", publisher = "Northpaw Games", players = "1-2", rating = 84f, franchise = "Circuit",
+            screenshots = listOf("a", "b", "c")),
         g("Echoes of Aster", "psx", GameSource.LOCAL, 1999), g("Tower Diver", "psx", year = 1998),
         g("Valley Story", "snes", year = 1994), g("Ninja Twins", "nes", GameSource.LOCAL, 1988),
     )
@@ -129,7 +132,7 @@ class ScreenshotTest {
     }
     @Test fun search() = shot("07_search") { Phone("search") { SearchScreen(lib) {} } }
     @Test fun settingsScreen() = shot("08_settings") {
-        Phone("settings") { SettingsScreen(settings, lib.connection, emptyMap(), "arm64-v8a", listOf("scph5501.bin"), {}, { _, _, _ -> Result.success(null) }, {}, {}, {}, {}) }
+        Phone("settings") { SettingsScreen(settings, lib.copy(artworkSaved = 214, artworkDone = 37, artworkTotal = 52), emptyMap(), "arm64-v8a", listOf("scph5501.bin"), {}, { _, _, _ -> Result.success(null) }, {}, {}, {}, {}) }
     }
     @Test fun onboarding() = shot("09_onboarding") {
         Box(Modifier.fillMaxSize().retroBackdrop()) { OnboardingScreen(SettingsState(), ConnectionState.NotConfigured, {}, { _, _, _ -> Result.success(null) }, {}, {}) }

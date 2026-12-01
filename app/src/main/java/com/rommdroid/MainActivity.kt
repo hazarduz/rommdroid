@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RomMDroidTheme {
+              androidx.compose.runtime.CompositionLocalProvider(com.rommdroid.ui.components.LocalArtwork provides vm.repo.artwork) {
                 val nav = rememberNavController()
                 val lib by vm.library.collectAsStateWithLifecycle()
                 val settings by vm.settingsState.collectAsStateWithLifecycle()
@@ -148,10 +149,11 @@ class MainActivity : ComponentActivity() {
                                 composable("settings") {
                                     val bios = remember(biosVersion.value) { vm.repo.files.systemDir.list()?.sorted() ?: emptyList() }
                                     SettingsScreen(
-                                        settings, lib.connection, cores, vm.cores.abi, bios,
+                                        settings, lib, cores, vm.cores.abi, bios,
                                         onUpdate = vm::updateSettings, onTestRomm = vm::testRomm,
                                         onAddFolder = { pickFolder.launch(null) }, onImportBios = { pickBios.launch(arrayOf("*/*")) },
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
+                                        onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
                                     )
                                 }
                                 composable("platform/{id}") { e ->
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 LaunchDialog(launch, vm::dismissLaunch)
+              }
             }
         }
     }

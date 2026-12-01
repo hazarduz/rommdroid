@@ -3,7 +3,9 @@ package com.rommdroid
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import com.rommdroid.data.ArtworkCache
 import com.rommdroid.data.CoreManager
+import com.rommdroid.data.MetadataMatcher
 import com.rommdroid.data.GameFiles
 import com.rommdroid.data.LibraryRepository
 import com.rommdroid.data.LocalLibrary
@@ -22,7 +24,7 @@ class RomMDroidApp : Application(), ImageLoaderFactory {
         instance = this
         settings = Settings(this)
         cores = CoreManager(this, http)
-        repo = LibraryRepository(this, settings, RommClient(http), LocalLibrary(this), GameFiles(this))
+        repo = LibraryRepository(this, settings, RommClient(http), LocalLibrary(this), GameFiles(this), ArtworkCache(this, http), MetadataMatcher(this))
     }
 
     /** Cover art from RomM needs the same credentials as the API. */

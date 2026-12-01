@@ -62,6 +62,7 @@ import com.rommdroid.BuildConfig
 import com.rommdroid.data.ConnectionState
 import com.rommdroid.data.CoreManager
 import com.rommdroid.data.FaceLayout
+import com.rommdroid.data.LibraryState
 import com.rommdroid.data.Platforms
 import com.rommdroid.data.SettingsState
 import com.rommdroid.data.ShaderChoice
@@ -76,7 +77,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     settings: SettingsState,
-    connection: ConnectionState,
+    lib: LibraryState,
     cores: Map<String, CoreManager.CoreState>,
     coreAbi: String,
     biosFiles: List<String>,
@@ -86,10 +87,42 @@ fun SettingsScreen(
     onImportBios: () -> Unit,
     onDownloadCore: (String) -> Unit,
     onDeleteCore: (String) -> Unit,
+    onSyncNow: () -> Unit = {},
+    onClearArtwork: () -> Unit = {},
 ) {
+    val connection = lib.connection
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Text("SETTINGS", fontFamily = PixelFont, fontSize = 18.sp, color = Retro.Ink, modifier = Modifier.padding(vertical = 8.dp)) }
         item { Card("RomM server", Retro.Mint) { RommForm(settings, connection, onUpdate, onTestRomm) } }
+        if (settings.rommConfigured) item {
+            Card("Artwork & info from RomM", Retro.Violet) {
+                Text("Cover art, descriptions, release year, genres, developer and screenshots come from your RomM library and are refreshed every time RomMDroid syncs.", style = MaterialTheme.typography.bodySmall, color = Retro.InkDim)
+                Spacer(Modifier.height(8.dp))
+                Toggle("Download artwork & info automatically", settings.rommMetadata) { v -> onUpdate { it.copy(rommMetadata = v) } }
+                Toggle("Match games on this device with RomM", settings.matchLocal) { v -> onUpdate { it.copy(matchLocal = v) } }
+                Toggle("Only download on Wi-Fi", settings.wifiOnlyDownloads) { v -> onUpdate { it.copy(wifiOnlyDownloads = v) } }
+                Spacer(Modifier.height(8.dp))
+                val status = when {
+                    lib.artworkTotal > 0 -> "Saving artwork ${lib.artworkDone} / ${lib.artworkTotal}"
+                    lib.syncing -> "Syncing with RomM…"
+                    else -> "${lib.artworkSaved} covers saved on this device" +
+                        (if (settings.matchLocal && lib.local.isNotEmpty()) " · ${lib.matchedLocal} of ${lib.local.size} device games matched" else "")
+                }
+                PixelChip(status, if (lib.artworkTotal > 0 || lib.syncing) Retro.Amber else Retro.Mint)
+                if (lib.artworkTotal > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { lib.artworkDone.toFloat() / lib.artworkTotal }, color = Retro.Violet,
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PixelButton("Sync now", onSyncNow, Modifier.weight(1f), color = Retro.PanelHi, height = 44.dp, enabled = !lib.syncing)
+                    PixelButton("Re-download", onClearArtwork, Modifier.weight(1f), color = Retro.PanelHi, height = 44.dp, enabled = lib.artworkTotal == 0)
+                }
+            }
+        }
         item {
             Card("ROM folders on this device", Retro.Amber) {
                 if (settings.romFolders.isEmpty()) Text("No folders yet. Point RomMDroid at the folder(s) holding your games; sub-folders named after a system (gba, psx, megadrive…) are recognised.", style = MaterialTheme.typography.bodySmall, color = Retro.InkDim)

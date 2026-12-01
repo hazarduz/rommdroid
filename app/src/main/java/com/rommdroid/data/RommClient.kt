@@ -156,11 +156,29 @@ class RommClient(private val http: OkHttpClient) {
             coverUrl = coverUrl,
             summary = o.str("summary"),
             year = year,
-            genres = meta?.get("genres")?.arrOrNull?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList(),
+            genres = meta.strings("genres"),
             regions = o["regions"]?.arrOrNull?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: emptyList(),
             multiFile = multi,
+            developer = meta.strings("developers").firstOrNull() ?: meta.strings("companies").firstOrNull(),
+            publisher = meta.strings("publishers").firstOrNull(),
+            franchise = meta.strings("franchises").firstOrNull(),
+            players = meta?.str("player_count")?.takeIf { it.isNotBlank() },
+            rating = (meta?.get("average_rating") as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()?.takeIf { it > 0f },
+            ageRating = meta.strings("age_ratings").firstOrNull(),
+            screenshots = (o["merged_screenshots"]?.arrOrNull ?: o["path_screenshots"]?.arrOrNull)
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { p -> p.isNotBlank() }?.let { p -> resourceUrl(cfg, p) } }
+                ?.take(12) ?: emptyList(),
+            hashes = buildList {
+                listOf("crc_hash", "md5_hash", "sha1_hash").forEach { k -> o.str(k)?.lowercase()?.takeIf { it.isNotBlank() }?.let(::add) }
+                o["files"]?.arrOrNull?.mapNotNull { it.obj }?.forEach { f ->
+                    listOf("crc_hash", "md5_hash", "sha1_hash").forEach { k -> f.str(k)?.lowercase()?.takeIf { it.isNotBlank() }?.let(::add) }
+                }
+            }.distinct(),
         )
     }
+
+    private fun JsonObject?.strings(k: String): List<String> =
+        this?.get(k)?.arrOrNull?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { s -> s.isNotBlank() } } ?: emptyList()
 
     private fun resourceUrl(cfg: Config, path: String): String {
         if (path.startsWith("http")) return path

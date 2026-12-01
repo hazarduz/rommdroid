@@ -25,6 +25,10 @@ data class SettingsState(
     val shader: ShaderChoice = ShaderChoice.SHARP,
     val autoSaveState: Boolean = true,
     val wifiOnlyDownloads: Boolean = false,
+    /** Save RomM cover art on the device and use RomM's info. */
+    val rommMetadata: Boolean = true,
+    /** Give local games the artwork and info of the same game in RomM. */
+    val matchLocal: Boolean = true,
     /** platformId -> true for built-in core, false for external app. Missing = platform default. */
     val builtInOverrides: Map<String, Boolean> = emptyMap(),
     val onboarded: Boolean = false,
@@ -54,6 +58,8 @@ class Settings(context: Context) {
         shader = runCatching { ShaderChoice.valueOf(prefs.getString("shader", null)!!) }.getOrDefault(ShaderChoice.SHARP),
         autoSaveState = prefs.getBoolean("auto_save_state", true),
         wifiOnlyDownloads = prefs.getBoolean("wifi_only", false),
+        rommMetadata = prefs.getBoolean("romm_metadata", true),
+        matchLocal = prefs.getBoolean("match_local", true),
         builtInOverrides = runCatching {
             json.decodeFromString<Map<String, Boolean>>(prefs.getString("builtin_overrides", "{}")!!)
         }.getOrDefault(emptyMap()),
@@ -76,6 +82,8 @@ class Settings(context: Context) {
             .putString("shader", s.shader.name)
             .putBoolean("auto_save_state", s.autoSaveState)
             .putBoolean("wifi_only", s.wifiOnlyDownloads)
+            .putBoolean("romm_metadata", s.rommMetadata)
+            .putBoolean("match_local", s.matchLocal)
             .putString("builtin_overrides", json.encodeToString(s.builtInOverrides))
             .putBoolean("onboarded", s.onboarded)
             .apply()
