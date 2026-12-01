@@ -1,6 +1,18 @@
 package com.rommdroid.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.rommdroid.ui.components.retroClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -121,7 +133,7 @@ fun PlatformScreen(
         item(span = { GridItemSpan(maxLineSpan) }) { PlatformBanner(platform, lib.countFor(platform.id), settings, coreState, onBack) }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                SearchField(query, { query = it }, "Search ${platform.shortName} games")
+                SearchToggle(query, { query = it }, "Search ${platform.shortName} games")
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(SourceFilter.entries.toList()) { f ->
@@ -179,17 +191,75 @@ private fun PlatformBanner(p: Platform, count: Int, settings: SettingsState, cor
     }
 }
 
+/**
+ * Search that only shows a text box after the Search button is pressed, so moving
+ * through the screen with a controller or TV remote never pops up the keyboard.
+ * The box closes again on Enter, Back / B, or when the keyboard is dismissed;
+ * the query stays applied and is shown on the button with a clear (×) button.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
-    OutlinedTextField(
-        value = value, onValueChange = onChange, singleLine = true,
-        leadingIcon = { Icon(Icons.Filled.Search, null) },
-        placeholder = { Text(hint) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Retro.Mint, unfocusedBorderColor = Retro.Line, focusedContainerColor = Retro.Panel, unfocusedContainerColor = Retro.Panel),
-        modifier = modifier.fillMaxWidth(),
-    )
+fun SearchToggle(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, accent: Color = Retro.Mint) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val buttonFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasShown by remember { mutableStateOf(false) }
+
+    fun close() {
+        keyboard?.hide()
+        editing = false
+        imeWasShown = false
+    }
+
+    if (editing) {
+        BackHandler { close() }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; keyboard?.show() }
+        // Keyboard dismissed (e.g. Back on a controller): leave the text box too.
+        LaunchedEffect(imeVisible) {
+            if (imeVisible) imeWasShown = true else if (imeWasShown) close()
+        }
+        OutlinedTextField(
+            value = value, onValueChange = onChange, singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            trailingIcon = {
+                IconButton(onClick = { onChange(""); close() }) { Icon(Icons.Filled.Close, "Clear and close search") }
+            },
+            placeholder = { Text(hint) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { close() }, onDone = { close() }),
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, unfocusedBorderColor = Retro.Line, focusedContainerColor = Retro.Panel, unfocusedContainerColor = Retro.Panel),
+            modifier = modifier.fillMaxWidth().focusRequester(focus),
+        )
+    } else {
+        LaunchedEffect(Unit) { if (value.isNotEmpty()) runCatching { buttonFocus.requestFocus() } }
+        Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val shape = RoundedCornerShape(12.dp)
+            Row(
+                Modifier.focusRequester(buttonFocus).retroClickable(shape, accent) { editing = true }
+                    .background(if (value.isEmpty()) Retro.Panel else accent.copy(alpha = 0.18f))
+                    .border(1.dp, if (value.isEmpty()) Retro.Line else accent, shape)
+                    .heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Search, null, tint = if (value.isEmpty()) Retro.Ink else accent, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (value.isEmpty()) "SEARCH" else "\u201C$value\u201D",
+                    fontFamily = LabelFont, fontSize = 14.sp, color = Retro.Ink, maxLines = 1,
+                )
+            }
+            if (value.isNotEmpty()) {
+                Box(
+                    Modifier.size(48.dp).retroClickable(RoundedCornerShape(12.dp), accent) { onChange("") }
+                        .background(Retro.Panel).border(1.dp, Retro.Line, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Filled.Close, "Clear search", tint = Retro.Ink, modifier = Modifier.size(20.dp)) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -213,7 +283,7 @@ fun SearchScreen(lib: LibraryState, onGame: (Game) -> Unit) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Text("SEARCH", fontFamily = PixelFont, fontSize = 18.sp, color = Retro.Ink, modifier = Modifier.padding(vertical = 8.dp))
-                SearchField(query, { query = it }, "Search ${lib.all.size} games")
+                SearchToggle(query, { query = it }, "Search ${lib.all.size} games")
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(platforms, key = { it.id }) { p ->
@@ -228,7 +298,7 @@ fun SearchScreen(lib: LibraryState, onGame: (Game) -> Unit) {
             }
         }
         if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            EmptyState(if (query.isBlank()) "Type to search" else "No matches", "Searches games on this device and on your RomM server.")
+            EmptyState(if (query.isBlank()) "Press search" else "No matches", if (query.isBlank()) "Press Search to look for a game on this device or your RomM server, or pick a system above." else "Nothing on this device or your RomM server matches that.")
         }
         items(results, key = { it.key }) { g -> GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], showPlatform = true) { onGame(g) } }
     }
