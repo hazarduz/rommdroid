@@ -47,6 +47,9 @@ class RetroArchLauncherTest {
         assertEquals("/data/data/com.retroarch.aarch64/cores/gambatte_libretro_android.so", intent.getStringExtra("LIBRETRO"))
         assertTrue(intent.getStringExtra("CONFIGFILE")!!.endsWith("/Android/data/com.retroarch.aarch64/files/retroarch.cfg"))
         assertEquals(setOf("ROM", "LIBRETRO", "CONFIGFILE"), intent.extras!!.keySet())
+        // Fresh task, so a RetroArch left running never swallows the request.
+        assertTrue(intent.flags and android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
+        assertTrue(intent.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK != 0)
     }
 
     @Test fun spotsTheGooglePlayBuild() {

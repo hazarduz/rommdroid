@@ -70,14 +70,27 @@ class RetroArchLauncher(private val context: Context, private val files: GameFil
         val pkg = installedPackage() ?: throw RetroArchException("RetroArch isn't installed. Get it from the Play Store or retroarch.com, then try again.")
         val core = game.platform?.core ?: throw RetroArchException("No RetroArch core is set for ${game.platform?.name ?: "this system"}.")
         val rom = romPath(game)
+        closeRunningRetroArch(pkg)
         // Exactly what ES-DE sends: config file, core and game (resources/systems/android/es_systems.xml).
         val intent = Intent(Intent.ACTION_MAIN)
             .setComponent(ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture"))
             .putExtra("CONFIGFILE", "${Environment.getExternalStorageDirectory().absolutePath}/Android/data/$pkg/files/retroarch.cfg")
             .putExtra("LIBRETRO", "/data/data/$pkg/cores/${core}_libretro_android.so")
             .putExtra("ROM", rom)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         context.startActivity(intent)
+    }
+
+    /**
+     * A RetroArch that is already running reads a new game request, then calls finish() and
+     * System.exit(0) "to let the launcher restart" it (RetroActivityFuture.onNewIntent) - which
+     * leaves a black screen if nothing starts it again. Close it first so it starts fresh.
+     * (Same as RetroArch's own behaviour, a game left open in RetroArch is closed without saving.)
+     */
+    private suspend fun closeRunningRetroArch(pkg: String) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        runCatching { am.killBackgroundProcesses(pkg) }
+        kotlinx.coroutines.delay(700)
     }
 
     /** A path RetroArch (which has "All files access") can open. */

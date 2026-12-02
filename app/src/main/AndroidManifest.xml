@@ -10,6 +10,9 @@
     <!-- Android 9 and older: copy RomM games to Download/RomMDroid for RetroArch. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- Close a RetroArch left running in the background before starting a new game in it. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+
     <!-- See whether RetroArch is installed (package visibility, Android 11+). -->
     <queries>
         <package android:name="com.retroarch.aarch64" />
