@@ -41,17 +41,20 @@ RomMDroid updates itself. It checks this repository's GitHub Releases on start-u
 ### Publishing an update
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and write what changed in `docs/release-notes/vX.Y.Z.md` (shown in the app's update screen).
-2. Commit, then tag the commit with the same version and push the tag:
+2. Commit and push, then publish it in **one** of these ways:
+   - **GitHub website:** Actions → *Build APK* → *Run workflow* → tick **Publish** → *Run workflow*.
+   - **GitHub website:** Releases → *Draft a new release* → new tag `vX.Y.Z` → *Publish release*.
+   - **Command line:** push a tag:
 
-   ```bash
-   git tag v0.3.1
-   ```
+     ```bash
+     git tag v0.3.2
+     ```
 
-   ```bash
-   git push origin v0.3.1
-   ```
+     ```bash
+     git push origin v0.3.2
+     ```
 
-3. The *Build APK* workflow builds and signs the APK, checks it, and publishes it as a GitHub release. Installed apps see it on their next check.
+3. The *Build APK* workflow builds and signs the APK, checks it, and attaches it to the release. Installed apps see it on their next check.
 
 The tag must match `versionName` (the workflow refuses otherwise), and releases must be signed with the same key (`keystore/rommdroid.jks`) or Android rejects the update. To point the updater at a different repository, build with `-PupdateRepo=owner/name`.
 
