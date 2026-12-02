@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -45,7 +48,23 @@ class AppViewModel : ViewModel() {
     /** "Later" on the launch prompt: don't ask again until the app is next launched. */
     val updatePromptDismissed = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    init { viewModelScope.launch { updates.checkOnLaunch() } }
+    val ra = app.ra
+    val raState = ra.state
+
+    init {
+        viewModelScope.launch { updates.checkOnLaunch() }
+        // Sync RetroAchievements at launch and whenever the set of games changes.
+        @OptIn(kotlinx.coroutines.FlowPreview::class)
+        viewModelScope.launch {
+            library.map { lib -> lib.local.map { it.key + ":" + it.raId } + lib.romm.size.toString() }
+                .distinctUntilChanged()
+                .debounce(1500)
+                .collect { ra.sync(library.value.all) }
+        }
+    }
+
+    suspend fun raSignIn(user: String, key: String) = ra.signIn(user, key).also { if (it.isSuccess) ra.sync(library.value.all) }
+    fun raSync() = ra.sync(library.value.all)
 
     fun updateLater() { updatePromptDismissed.value = true }
 
@@ -65,7 +84,7 @@ class AppViewModel : ViewModel() {
 
     fun dismissLaunch() { _launch.value = LaunchState.Idle }
 
-    fun refresh() = repo.refreshAll()
+    fun refresh() { repo.refreshAll(); ra.sync(library.value.all) }
 
     fun updateSettings(block: (SettingsState) -> SettingsState) {
         val before = settings.value

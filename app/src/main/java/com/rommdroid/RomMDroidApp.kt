@@ -18,6 +18,7 @@ class RomMDroidApp : Application(), ImageLoaderFactory {
     lateinit var repo: LibraryRepository; private set
     lateinit var cores: CoreManager; private set
     lateinit var updates: com.rommdroid.update.UpdateManager; private set
+    lateinit var ra: com.rommdroid.ra.RetroAchievements; private set
     private val http by lazy { RommClient.defaultHttp() }
 
     override fun onCreate() {
@@ -26,6 +27,7 @@ class RomMDroidApp : Application(), ImageLoaderFactory {
         settings = Settings(this)
         cores = CoreManager(this, http)
         updates = com.rommdroid.update.UpdateManager(this, http)
+        ra = com.rommdroid.ra.RetroAchievements(this, com.rommdroid.ra.RaClient(http))
         repo = LibraryRepository(this, settings, RommClient(http), LocalLibrary(this), GameFiles(this), ArtworkCache(this, http), MetadataMatcher(this))
     }
 

@@ -22,8 +22,8 @@ android {
         applicationId = "com.rommdroid"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.4"
+        versionCode = 9
+        versionName = "0.4.0"
         vectorDrawables.useSupportLibrary = true
         // GitHub repository whose releases the in-app updater installs from ("" turns updates off).
         val updateRepo = (project.findProperty("updateRepo") as String?) ?: "hazarduz/rommdroid"
@@ -110,6 +110,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

@@ -99,6 +99,7 @@ fun HomeScreen(
     onAllSystems: () -> Unit,
     onOnDevice: () -> Unit = {},
     banner: @Composable () -> Unit = {},
+    raCard: @Composable () -> Unit = {},
 ) {
     val platforms = rememberPlatforms(lib) {
         val withGames = Platforms.all.filter { lib.countFor(it.id) > 0 }
@@ -123,6 +124,7 @@ fun HomeScreen(
             else WelcomeHero(lib, onSettings)
         }
         item { StatsStrip(lib, onOnDevice, onAllSystems) }
+        item { raCard() }
         if (lib.recents.size > 1) {
             item { SectionHeader("Recently played") }
             item {

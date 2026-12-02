@@ -255,6 +255,7 @@ fun GameCard(
         Box(Modifier.fillMaxWidth().aspectRatio(0.78f)) {
             GameCover(game, Modifier.fillMaxSize())
             SourceBadge(game, downloaded, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            com.rommdroid.ui.RaCoverChip(game, Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 34.dp))
             if (showPlatform) game.platform?.let {
                 PixelChip(it.shortName, Color(it.accent), Modifier.align(Alignment.TopStart).padding(6.dp), filled = true)
             }

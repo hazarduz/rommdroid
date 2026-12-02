@@ -63,6 +63,7 @@ fun GameDetailScreen(
     onPlayExternal: () -> Unit,
     onDownload: () -> Unit,
     onDelete: () -> Unit,
+    achievements: (@Composable () -> Unit)? = null,
 ) {
     val p = game.platform ?: return
     val accent = Color(p.accent)
@@ -144,6 +145,10 @@ fun GameDetailScreen(
                             )
                         }
                     }
+                }
+                if (achievements != null) {
+                    Spacer(Modifier.height(24.dp))
+                    achievements()
                 }
                 Spacer(Modifier.height(24.dp))
                 Text("DETAILS", fontFamily = PixelFont, fontSize = 11.sp, color = Retro.Mint)

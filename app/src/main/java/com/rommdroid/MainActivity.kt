@@ -101,7 +101,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RomMDroidTheme {
-              androidx.compose.runtime.CompositionLocalProvider(com.rommdroid.ui.components.LocalArtwork provides vm.repo.artwork) {
+              val ra by vm.raState.collectAsStateWithLifecycle()
+              androidx.compose.runtime.CompositionLocalProvider(
+                  com.rommdroid.ui.components.LocalArtwork provides vm.repo.artwork,
+                  com.rommdroid.ui.LocalRa provides ra,
+              ) {
                 val nav = rememberNavController()
                 val lib by vm.library.collectAsStateWithLifecycle()
                 val settings by vm.settingsState.collectAsStateWithLifecycle()
@@ -147,6 +151,7 @@ class MainActivity : ComponentActivity() {
                                         onRefresh = vm::refresh,
                                         onAllSystems = { nav.goTab("systems") },
                                         onOnDevice = { nav.navigate("ondevice") },
+                                        raCard = { if (ra.signedIn) com.rommdroid.ui.RaProfileCard(ra) { nav.goTab("settings") } },
                                         banner = {
                                             if (updateLater) com.rommdroid.ui.UpdateBanner(update, dismissedUpdate, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::dismissUpdate)
                                         },
@@ -165,6 +170,9 @@ class MainActivity : ComponentActivity() {
                                         onAddFolder = { pickFolder.launch(null) }, onImportBios = { pickBios.launch(arrayOf("*/*")) },
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
+                                        retroAchievements = {
+                                            com.rommdroid.ui.RaSettings(ra, vm::raSignIn, vm.ra::signOut, vm::raSync)
+                                        },
                                         updates = {
                                             com.rommdroid.ui.UpdateSettings(
                                                 update, vm.updates.currentVersion, vm.updates.repo, autoUpdate, vm::setAutoUpdateCheck,
@@ -191,6 +199,10 @@ class MainActivity : ComponentActivity() {
                                         onPlayExternal = { vm.play(this@MainActivity, game, forceExternal = true) },
                                         onDownload = { vm.repo.download(game) },
                                         onDelete = { vm.repo.deleteDownload(game) },
+                                        achievements = {
+                                            val flow = remember(game.key, ra.signedIn, ra.gameId(game)) { vm.ra.gameState(game) }
+                                            com.rommdroid.ui.AchievementsSection(flow) { nav.goTab("settings") }
+                                        },
                                     )
                                 }
                             }

@@ -168,6 +168,7 @@ class RommClient(private val http: OkHttpClient) {
             screenshots = (o["merged_screenshots"]?.arrOrNull ?: o["path_screenshots"]?.arrOrNull)
                 ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { p -> p.isNotBlank() }?.let { p -> resourceUrl(cfg, p) } }
                 ?.take(12) ?: emptyList(),
+            raId = o.int("ra_id")?.takeIf { it > 0 },
             hashes = buildList {
                 listOf("crc_hash", "md5_hash", "sha1_hash").forEach { k -> o.str(k)?.lowercase()?.takeIf { it.isNotBlank() }?.let(::add) }
                 o["files"]?.arrOrNull?.mapNotNull { it.obj }?.forEach { f ->

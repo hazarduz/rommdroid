@@ -35,6 +35,8 @@ data class Game(
     val hashes: List<String> = emptyList(),
     /** For a local game: the RomM game its info and artwork come from. */
     val matchedRommId: Int? = null,
+    /** RetroAchievements game ID, when RomM knows it. */
+    val raId: Int? = null,
 ) {
     val platform: Platform? get() = Platforms.byId(platformId)
     val hasRommInfo: Boolean get() = source == GameSource.ROMM || matchedRommId != null

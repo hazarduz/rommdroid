@@ -136,6 +136,52 @@ class ScreenshotTest {
             com.rommdroid.ui.UpdatePromptCard(com.rommdroid.update.UpdateState.Available(RELEASE), RELEASE, {}, {}, {})
         }
     }
+    private val raProfile = com.rommdroid.ra.RaProfile("player1", "https://example.invalid/a.png", 12450, 310, 30120)
+    private val raState = com.rommdroid.ra.RaState(
+        user = "player1", signedIn = true, profile = raProfile,
+        progress = mapOf(
+            11 to com.rommdroid.ra.RaProgress(11, "Starfall Tactics", 40, 12, 12, null),
+            12 to com.rommdroid.ra.RaProgress(12, "Pixel Quest", 25, 25, 25, "mastered"),
+            13 to com.rommdroid.ra.RaProgress(13, "Midnight Circuit", 30, 9, 0, null),
+        ),
+    )
+    private val raLib get() = lib.copy(
+        romm = lib.romm.map { when (it.title) { "Starfall Tactics" -> it.copy(raId = 11); "Pixel Quest" -> it.copy(raId = 12); "Midnight Circuit" -> it.copy(raId = 13); else -> it } },
+        recents = lib.recents.map { r -> when (r.game.title) { "Starfall Tactics" -> r.copy(game = r.game.copy(raId = 11)); "Pixel Quest" -> r.copy(game = r.game.copy(raId = 12)); "Midnight Circuit" -> r.copy(game = r.game.copy(raId = 13)); else -> r } },
+    )
+    private fun ach(id: Int, t: String, d: String, pts: Int, earned: String? = null, hc: Boolean = false) =
+        com.rommdroid.ra.RaAchievement(id, t, d, pts, "https://example.invalid/b$id.png", "https://example.invalid/b${id}_lock.png",
+            earnedAt = earned, earnedHardcoreAt = if (hc) earned else null, order = id)
+    private val raGame = com.rommdroid.ra.RaGame(13, "Midnight Circuit", "PlayStation", null, 4821, listOf(
+        ach(1, "Green Light", "Finish your first race", 5, "2026-11-28 21:04:11", hc = true),
+        ach(2, "Night Owl", "Win a race on every midnight track", 25, "2026-11-30 22:41:09"),
+        ach(3, "Drift King", "Drift for 10 seconds without touching a wall", 10),
+        ach(4, "Untouchable", "Win the championship without a single collision", 50),
+    ))
+
+    @Test fun homeWithRetroAchievements() = shot("22_home_retroachievements") {
+        androidx.compose.runtime.CompositionLocalProvider(com.rommdroid.ui.LocalRa provides raState) {
+            Phone("home") { HomeScreen(raLib, {}, {}, {}, {}, {}, {}, raCard = { com.rommdroid.ui.RaProfileCard(raState) {} }) }
+        }
+    }
+    @Test fun detailWithAchievements() = shot("23_game_achievements") {
+        androidx.compose.runtime.CompositionLocalProvider(com.rommdroid.ui.LocalRa provides raState) {
+            Box(Modifier.fillMaxSize().retroBackdrop()) {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    com.rommdroid.ui.AchievementsSection(kotlinx.coroutines.flow.MutableStateFlow(com.rommdroid.ra.RaGameState.Loaded(raGame))) {}
+                }
+            }
+        }
+    }
+    @Test fun settingsRetroAchievementsSignIn() = shot("24_settings_retroachievements") {
+        Phone("settings") {
+            Box(Modifier.padding(16.dp)) {
+                com.rommdroid.ui.screens.Card("RetroAchievements", Retro.Amber) {
+                    com.rommdroid.ui.RaSettings(com.rommdroid.ra.RaState(), { _, _ -> Result.success(raProfile) }, {}, {})
+                }
+            }
+        }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

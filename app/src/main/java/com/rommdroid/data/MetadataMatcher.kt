@@ -97,11 +97,12 @@ fun Game.withInfoFrom(r: Game): Game = copy(
     ageRating = r.ageRating,
     screenshots = r.screenshots,
     matchedRommId = r.rommId,
+    raId = r.raId,
 )
 
 /** Back to what the folder scan alone knows. */
 fun Game.stripRommInfo(): Game = if (source != GameSource.LOCAL || matchedRommId == null) this else copy(
     title = LocalLibrary.cleanTitle(fileName), coverUrl = null, summary = null, year = null, genres = emptyList(),
     developer = null, publisher = null, franchise = null, players = null, rating = null, ageRating = null,
-    screenshots = emptyList(), matchedRommId = null,
+    screenshots = emptyList(), matchedRommId = null, raId = null,
 )
