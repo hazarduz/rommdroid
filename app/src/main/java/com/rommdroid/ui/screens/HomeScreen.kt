@@ -58,9 +58,7 @@ import com.rommdroid.ui.theme.Retro
 @Composable
 fun Logo(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Brush.linearGradient(listOf(Retro.Violet, Retro.Pink))), contentAlignment = Alignment.Center) {
-            Text("R", fontFamily = PixelFont, fontSize = 13.sp, color = Color.White)
-        }
+        com.rommdroid.ui.components.LogoTile(32.dp)
         Spacer(Modifier.width(10.dp))
         Text("ROMM", fontFamily = PixelFont, fontSize = 15.sp, color = Retro.Ink)
         Text("DROID", fontFamily = PixelFont, fontSize = 15.sp, color = Retro.Mint)
@@ -69,9 +67,7 @@ fun Logo(modifier: Modifier = Modifier) {
 
 @Composable
 fun LogoMark(modifier: Modifier = Modifier) {
-    Box(modifier.padding(vertical = 12.dp).size(40.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(Retro.Violet, Retro.Pink))), contentAlignment = Alignment.Center) {
-        Text("R", fontFamily = PixelFont, fontSize = 18.sp, color = Color.White)
-    }
+    com.rommdroid.ui.components.LogoTile(44.dp, modifier.padding(vertical = 12.dp))
 }
 
 @Composable

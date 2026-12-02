@@ -334,3 +334,40 @@ fun BoxScope.ScanlineOverlay() {
         while (y < size.height) { drawRect(Color.Black.copy(alpha = 0.12f), Offset(0f, y), Size(size.width, 1.5f)); y += 4f }
     }
 }
+
+/** The RomMDroid logo: the pixel controller from the app icon, on its dark-green tile. */
+private val LOGO_GRID = listOf(
+    "...##########...",
+    "..#BBBBBBBBBB#..",
+    ".#BBBBBBBBBBBB#.",
+    "#BBKBBBBBBBBMBB#",
+    "#BKKKBBBBBBWBPB#",
+    "#BBKBBSSBSSBYBB#",
+    "#BBBBBBBBBBBBBB#",
+    "#BBBB######BBBB#",
+    ".#BB#......#BB#.",
+    "..##........##..",
+)
+private val LOGO_COLORS = mapOf(
+    '#' to Color(0xFF0B0C12), 'B' to Color(0xFF8C6CFF), 'K' to Color(0xFF0B0C12), 'M' to Color(0xFF3EE6C1),
+    'W' to Color(0xFFFFFFFF), 'P' to Color(0xFFFF5C8A), 'Y' to Color(0xFFFFC145), 'S' to Color(0xFF3A2E7A),
+)
+
+@Composable
+fun LogoTile(size: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(size * 0.22f))
+            .background(Brush.verticalGradient(listOf(Color(0xFF123B37), Color(0xFF0B0C12)))),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cell = size.toPx() * 0.82f / 16f
+            val ox = (this.size.width - cell * 16) / 2
+            val oy = (this.size.height - cell * LOGO_GRID.size) / 2
+            LOGO_GRID.forEachIndexed { y, row ->
+                row.forEachIndexed { x, ch ->
+                    LOGO_COLORS[ch]?.let { drawRect(it, Offset(ox + x * cell, oy + y * cell), Size(cell + 0.5f, cell + 0.5f)) }
+                }
+            }
+        }
+    }
+}
