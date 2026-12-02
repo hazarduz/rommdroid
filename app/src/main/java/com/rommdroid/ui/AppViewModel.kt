@@ -42,12 +42,17 @@ class AppViewModel : ViewModel() {
     val dismissedUpdate = kotlinx.coroutines.flow.MutableStateFlow(updates.dismissedVersion)
     val autoUpdateCheck = kotlinx.coroutines.flow.MutableStateFlow(updates.autoCheck)
 
-    init { viewModelScope.launch { updates.checkIfDue() } }
+    /** "Later" on the launch prompt: don't ask again until the app is next launched. */
+    val updatePromptDismissed = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    init { viewModelScope.launch { updates.checkOnLaunch() } }
+
+    fun updateLater() { updatePromptDismissed.value = true }
 
     fun checkForUpdates() = viewModelScope.launch { updates.check() }
     fun installUpdate(release: com.rommdroid.update.AppRelease) = viewModelScope.launch { updates.downloadAndInstall(release) }
     fun dismissUpdate(release: com.rommdroid.update.AppRelease) { updates.dismissedVersion = release.version; dismissedUpdate.value = release.version }
-    fun setAutoUpdateCheck(v: Boolean) { updates.autoCheck = v; autoUpdateCheck.value = v; if (v) viewModelScope.launch { updates.checkIfDue() } }
+    fun setAutoUpdateCheck(v: Boolean) { updates.autoCheck = v; autoUpdateCheck.value = v; if (v) viewModelScope.launch { updates.check() } }
 
     /** After the user comes back from allowing installs, carry on with the update. */
     fun resumeUpdateIfAllowed() {

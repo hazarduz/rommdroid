@@ -73,10 +73,9 @@ class UpdateManager(private val context: Context, http: OkHttpClient) {
         get() = prefs.getLong("last_check", 0)
         set(v) { prefs.edit().putLong("last_check", v).apply() }
 
-    /** Called at start-up: at most every 6 hours, and only when automatic checks are on. */
-    suspend fun checkIfDue() {
+    /** Called every time the app launches, when automatic checks are on. */
+    suspend fun checkOnLaunch() {
         if (!autoCheck || repo.isBlank()) return
-        if (System.currentTimeMillis() - lastCheck < 6 * 3600_000L) return
         check()
     }
 

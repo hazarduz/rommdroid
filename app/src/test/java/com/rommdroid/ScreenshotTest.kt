@@ -130,6 +130,12 @@ class ScreenshotTest {
             })
         }
     }
+    @Test fun updatePrompt() = shot("21_update_prompt") {
+        Phone("home") { HomeScreen(lib, {}, {}, {}, {}, {}, {}) }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).padding(28.dp), contentAlignment = Alignment.Center) {
+            com.rommdroid.ui.UpdatePromptCard(com.rommdroid.update.UpdateState.Available(RELEASE), RELEASE, {}, {}, {})
+        }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

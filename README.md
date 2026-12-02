@@ -33,7 +33,7 @@ Requires Android 7.0 or later. 64-bit ARM devices get the best core selection.
 
 ## Updates
 
-RomMDroid updates itself. It checks this repository's GitHub Releases on start-up (at most every 6 hours, or **Settings → App updates → Check now**). When a newer version is out, a banner on Home offers **Update now**: the APK downloads in the app and Android installs it over the current one. Settings, saves and downloads are kept.
+RomMDroid updates itself. Every time it opens it checks this repository's GitHub Releases, and when a newer version is out it asks **Update now** or **Later**. Update now downloads the APK in the app and Android installs it over the current one; settings, saves and downloads are kept. Later hides the prompt until the next launch (a banner on Home stays as a reminder). Turn launch checks off, or check by hand, in **Settings → App updates**.
 
 - The first time, Android asks you to allow RomMDroid to "install unknown apps". The banner opens that setting for you.
 - On Android 12 and later, once RomMDroid has installed an update itself, later updates usually install without a prompt. Older Android versions show a quick confirmation each time.

@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
                 val update by vm.updateState.collectAsStateWithLifecycle()
                 val dismissedUpdate by vm.dismissedUpdate.collectAsStateWithLifecycle()
                 val autoUpdate by vm.autoUpdateCheck.collectAsStateWithLifecycle()
+                val updateLater by vm.updatePromptDismissed.collectAsStateWithLifecycle()
                 val wide = calculateWindowSizeClass(this).widthSizeClass != WindowWidthSizeClass.Compact
                 val backStack by nav.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route
@@ -147,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                         onAllSystems = { nav.goTab("systems") },
                                         onOnDevice = { nav.navigate("ondevice") },
                                         banner = {
-                                            com.rommdroid.ui.UpdateBanner(update, dismissedUpdate, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::dismissUpdate)
+                                            if (updateLater) com.rommdroid.ui.UpdateBanner(update, dismissedUpdate, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::dismissUpdate)
                                         },
                                     )
                                 }
@@ -197,6 +198,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 LaunchDialog(launch, vm::dismissLaunch)
+                if (!updateLater && launch is com.rommdroid.ui.LaunchState.Idle) {
+                    com.rommdroid.ui.UpdateDialog(update, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::updateLater)
+                }
               }
             }
         }
