@@ -2,6 +2,7 @@ name: Build APK
 
 # Builds and checks the APK on every push. Publishing a GitHub release is what the
 # in-app updater installs from; any of these publishes one:
+#   - push to the default branch with a versionName that has no release yet (automatic)
 #   - push a tag vX.Y.Z (matching versionName in app/build.gradle.kts)
 #   - create a release on GitHub with tag vX.Y.Z (web page or API)
 #   - Actions tab -> Build APK -> Run workflow with "Publish" ticked
@@ -30,7 +31,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -47,7 +48,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Version
         id: ver
+        env:
+          EXPLICIT_PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
         run: |
+          PUBLISH="$EXPLICIT_PUBLISH"
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           case "${{ github.event_name }}" in
             release) tag="${{ github.event.release.tag_name }}" ;;
@@ -56,6 +60,16 @@ jobs:
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # A new version on the default branch publishes itself.
+          if [ "${{ github.event_name }}" = "push" ] && [ "$GITHUB_REF" = "refs/heads/${{ github.event.repository.default_branch }}" ]; then
+            if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "v$version is already released; not publishing."
+            else
+              echo "v$version has no release yet; publishing it."
+              PUBLISH=true
+            fi
+          fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           if [ "$PUBLISH" = "true" ] && [ "$tag" != "v$version" ]; then
             echo "Release tag $tag does not match versionName $version in app/build.gradle.kts" >&2
             exit 1
@@ -66,6 +80,21 @@ jobs:
         run: ./gradlew :app:assembleRelease --stacktrace
       - name: Check release APK
         run: scripts/check-release-apk.sh app/build/outputs/apk/release/app-release.apk
+      # Android only installs an update with a higher versionCode than the installed app.
+      - name: versionCode must beat the latest release
+        if: steps.ver.outputs.publish == 'true'
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          new=$("$aapt2" dump badging app/build/outputs/apk/release/app-release.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -z "$latest" ] || [ "$latest" = "${{ steps.ver.outputs.tag }}" ]; then echo "Nothing to compare with."; exit 0; fi
+          mkdir -p prev && gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir prev
+          old=$("$aapt2" dump badging prev/*.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          echo "versionCode: $latest=$old, new=$new"
+          if [ "$new" -le "$old" ]; then
+            echo "Raise versionCode in app/build.gradle.kts above $old, or phones will refuse the update." >&2
+            exit 1
+          fi
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk RomMDroid.apk
       - uses: actions/upload-artifact@v4
@@ -74,12 +103,12 @@ jobs:
           path: RomMDroid.apk
       # The release text is shown in the app's update screen.
       - name: Release notes
-        if: env.PUBLISH == 'true'
+        if: steps.ver.outputs.publish == 'true'
         run: |
           notes="docs/release-notes/${{ steps.ver.outputs.tag }}.md"
           if [ -f "$notes" ]; then cp "$notes" release-notes.md; else echo "RomMDroid ${{ steps.ver.outputs.tag }}" > release-notes.md; fi
       - name: Publish GitHub release
-        if: env.PUBLISH == 'true'
+        if: steps.ver.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
