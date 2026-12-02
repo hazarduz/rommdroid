@@ -64,6 +64,7 @@ fun GameDetailScreen(
     onDownload: () -> Unit,
     onDelete: () -> Unit,
     achievements: (@Composable () -> Unit)? = null,
+    onPlayRetroArch: (() -> Unit)? = null,
 ) {
     val p = game.platform ?: return
     val accent = Color(p.accent)
@@ -111,12 +112,18 @@ fun GameDetailScreen(
                         LinearProgressIndicator(progress = { progress.coerceAtLeast(0f) }, Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = Retro.Mint)
                         Spacer(Modifier.height(12.dp))
                     }
+                    val inRetroArch = settings.useRetroArch && onPlayRetroArch != null
                     val playLabel = when {
-                        game.source == GameSource.ROMM && !downloaded -> "Download & play"
+                        game.source == GameSource.ROMM && !downloaded -> if (inRetroArch) "Download & play in RetroArch" else "Download & play"
+                        inRetroArch -> "Play in RetroArch"
                         else -> "Play"
                     }
                     PixelButton(playLabel, onPlay, Modifier.fillMaxWidth(), color = Retro.Pink, icon = Icons.Filled.PlayArrow, enabled = progress == null)
                     Spacer(Modifier.height(12.dp))
+                    if (onPlayRetroArch != null && !settings.useRetroArch) {
+                        PixelButton("Play in RetroArch", onPlayRetroArch, Modifier.fillMaxWidth(), color = Color(0xFF3A2E7A), height = 46.dp, enabled = progress == null)
+                        Spacer(Modifier.height(12.dp))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PixelButton("Other app", onPlayExternal, Modifier.weight(1f), color = Retro.PanelHi, icon = Icons.AutoMirrored.Filled.OpenInNew, height = 46.dp)
                         if (game.source == GameSource.ROMM) {
@@ -166,7 +173,11 @@ fun GameDetailScreen(
                         game.matchedRommId != null -> "Device folder · info from RomM #${game.matchedRommId}"
                         else -> "Device folder"
                     })
-                    DetailRow("Runs in", if (builtIn) "RomMDroid (${p.core} core)" else "External emulator app")
+                    DetailRow("Runs in", when {
+                        settings.useRetroArch && onPlayRetroArch != null -> "RetroArch (${p.core} core)"
+                        builtIn -> "RomMDroid (${p.core} core)"
+                        else -> "External emulator app"
+                    })
                     p.coreNote?.let { DetailRow("Note", it) }
                 }
                 Spacer(Modifier.height(32.dp))

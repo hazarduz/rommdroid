@@ -98,7 +98,11 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    fun play(activity: Activity, game: Game, forceExternal: Boolean = false) {
+    val retroArch = com.rommdroid.game.RetroArchLauncher(app, repo.files)
+    /** Set when a game was handed to RetroArch, so achievements refresh when the player comes back. */
+    var returnedFromRetroArch = false
+
+    fun play(activity: Activity, game: Game, forceExternal: Boolean = false, forceRetroArch: Boolean = false) {
         if (_launch.value is LaunchState.Working) return
         viewModelScope.launch {
             try {
@@ -113,8 +117,16 @@ class AppViewModel : ViewModel() {
                     job.cancel()
                     result.getOrThrow()
                 }
-                val useBuiltIn = !forceExternal && settings.value.useBuiltIn(platform)
-                if (useBuiltIn) {
+                val viaRetroArch = !forceExternal && platform.core != null &&
+                    (forceRetroArch || (settings.value.useRetroArch && retroArch.isInstalled()))
+                val useBuiltIn = !forceExternal && !viaRetroArch && settings.value.useBuiltIn(platform)
+                if (viaRetroArch) {
+                    _launch.value = LaunchState.Working(game, "Starting RetroArch", null)
+                    retroArch.launch(game)
+                    repo.markPlayed(game)
+                    returnedFromRetroArch = true
+                    _launch.value = LaunchState.Idle
+                } else if (useBuiltIn) {
                     val core = platform.core!!
                     if (!cores.isReady(core)) {
                         _launch.value = LaunchState.Working(game, "Fetching ${platform.shortName} emulator core", 0f)

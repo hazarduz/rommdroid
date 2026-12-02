@@ -83,6 +83,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     private val biosVersion = mutableStateOf(0)
     private val pickBios = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val sys = vm.repo.files.systemDir
@@ -170,6 +172,16 @@ class MainActivity : ComponentActivity() {
                                         onAddFolder = { pickFolder.launch(null) }, onImportBios = { pickBios.launch(arrayOf("*/*")) },
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
+                                        retroArch = {
+                                            com.rommdroid.ui.RetroArchSettings(settings, vm.retroArch.isInstalled(), { change ->
+                                                vm.updateSettings(change)
+                                                if (vm.settings.value.useRetroArch && android.os.Build.VERSION.SDK_INT < 29) {
+                                                    storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                                }
+                                            }) {
+                                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.retroarch.aarch64")))
+                                            }
+                                        },
                                         retroAchievements = {
                                             com.rommdroid.ui.RaSettings(ra, vm::raSignIn, vm.ra::signOut, vm::raSync)
                                         },
@@ -197,6 +209,9 @@ class MainActivity : ComponentActivity() {
                                         onBack = { nav.popBackStack() },
                                         onPlay = { vm.play(this@MainActivity, game) },
                                         onPlayExternal = { vm.play(this@MainActivity, game, forceExternal = true) },
+                                        onPlayRetroArch = if (game.platform?.core != null && vm.retroArch.isInstalled()) {
+                                            { vm.play(this@MainActivity, game, forceRetroArch = true) }
+                                        } else null,
                                         onDownload = { vm.repo.download(game) },
                                         onDelete = { vm.repo.deleteDownload(game) },
                                         achievements = {
@@ -221,6 +236,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.resumeUpdateIfAllowed()
+        // Back from RetroArch: pick up any achievements unlocked there.
+        if (vm.returnedFromRetroArch) { vm.returnedFromRetroArch = false; vm.raSync() }
     }
 
     /** L1 / R1 on a controller switch between the main tabs. */

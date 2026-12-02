@@ -182,6 +182,15 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun settingsRetroArch() = shot("25_settings_retroarch") {
+        Phone("settings") {
+            Box(Modifier.padding(16.dp)) {
+                com.rommdroid.ui.screens.Card("RetroArch", Retro.Violet) {
+                    com.rommdroid.ui.RetroArchSettings(settings.copy(useRetroArch = true), installed = true, {}, {})
+                }
+            }
+        }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

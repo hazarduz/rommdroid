@@ -29,6 +29,8 @@ data class SettingsState(
     val rommMetadata: Boolean = true,
     /** Give local games the artwork and info of the same game in RomM. */
     val matchLocal: Boolean = true,
+    /** Hand games to the installed RetroArch app instead of the built-in emulator. */
+    val useRetroArch: Boolean = false,
     /** platformId -> true for built-in core, false for external app. Missing = platform default. */
     val builtInOverrides: Map<String, Boolean> = emptyMap(),
     val onboarded: Boolean = false,
@@ -60,6 +62,7 @@ class Settings(context: Context) {
         wifiOnlyDownloads = prefs.getBoolean("wifi_only", false),
         rommMetadata = prefs.getBoolean("romm_metadata", true),
         matchLocal = prefs.getBoolean("match_local", true),
+        useRetroArch = prefs.getBoolean("use_retroarch", false),
         builtInOverrides = runCatching {
             json.decodeFromString<Map<String, Boolean>>(prefs.getString("builtin_overrides", "{}")!!)
         }.getOrDefault(emptyMap()),
@@ -84,6 +87,7 @@ class Settings(context: Context) {
             .putBoolean("wifi_only", s.wifiOnlyDownloads)
             .putBoolean("romm_metadata", s.rommMetadata)
             .putBoolean("match_local", s.matchLocal)
+            .putBoolean("use_retroarch", s.useRetroArch)
             .putString("builtin_overrides", json.encodeToString(s.builtInOverrides))
             .putBoolean("onboarded", s.onboarded)
             .apply()
