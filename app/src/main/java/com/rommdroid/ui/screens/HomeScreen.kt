@@ -103,7 +103,7 @@ fun HomeScreen(
     val platforms = rememberPlatforms(lib) {
         val withGames = Platforms.all.filter { lib.countFor(it.id) > 0 }
         val featured = Platforms.featured.mapNotNull { Platforms.byId(it) }
-        (withGames + featured).distinct().sortedByDescending { lib.countFor(it.id) }
+        (withGames + featured).distinct().sortedBy { it.name.lowercase() }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {

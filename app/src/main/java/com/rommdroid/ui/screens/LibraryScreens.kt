@@ -78,7 +78,7 @@ import com.rommdroid.ui.theme.Retro
 
 @Composable
 fun SystemsScreen(lib: LibraryState, onPlatform: (Platform) -> Unit) {
-    val (have, rest) = Platforms.all.partition { lib.countFor(it.id) > 0 }
+    val (have, rest) = Platforms.all.sortedBy { it.name.lowercase() }.partition { lib.countFor(it.id) > 0 }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(156.dp),
         modifier = Modifier.fillMaxSize(),
@@ -89,7 +89,7 @@ fun SystemsScreen(lib: LibraryState, onPlatform: (Platform) -> Unit) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text("SYSTEMS", fontFamily = PixelFont, fontSize = 18.sp, color = Retro.Ink, modifier = Modifier.padding(vertical = 8.dp))
         }
-        items(have.sortedByDescending { lib.countFor(it.id) }, key = { it.id }) { p ->
+        items(have, key = { it.id }) { p ->
             PlatformCard(p, lib.countFor(p.id), Modifier.aspectRatio(0.82f)) { onPlatform(p) }
         }
         if (rest.isNotEmpty()) {
