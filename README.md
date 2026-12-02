@@ -40,7 +40,7 @@ RomMDroid updates itself. It checks this repository's GitHub Releases on start-u
 
 ### Publishing an update
 
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`, and write what changed in `docs/release-notes/vX.Y.Z.md` (shown in the app's update screen).
 2. Commit, then tag the commit with the same version and push the tag:
 
    ```bash

@@ -47,10 +47,16 @@ jobs:
         with:
           name: RomMDroid-apk
           path: RomMDroid.apk
+      # The release text is shown in the app's update screen.
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then cp "$notes" release-notes.md; else echo "RomMDroid ${GITHUB_REF_NAME}" > release-notes.md; fi
       # Publishing a release is what the in-app updater picks up.
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: RomMDroid.apk
-          generate_release_notes: true
+          body_path: release-notes.md
