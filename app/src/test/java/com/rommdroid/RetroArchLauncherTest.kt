@@ -43,9 +43,20 @@ class RetroArchLauncherTest {
         assertEquals("com.retroarch.aarch64", intent.component!!.packageName)
         assertEquals("com.retroarch.browser.retroactivity.RetroActivityFuture", intent.component!!.className)
         assertTrue(intent.getStringExtra("ROM")!!.endsWith("/Roms/gb/Pixel Quest.gb"))
-        assertEquals("/data/user/0/com.retroarch.aarch64/cores/gambatte_libretro_android.so", intent.getStringExtra("LIBRETRO"))
+        // Same three extras ES-DE sends, and nothing else.
+        assertEquals("/data/data/com.retroarch.aarch64/cores/gambatte_libretro_android.so", intent.getStringExtra("LIBRETRO"))
         assertTrue(intent.getStringExtra("CONFIGFILE")!!.endsWith("/Android/data/com.retroarch.aarch64/files/retroarch.cfg"))
-        assertEquals("/data/user/0/com.retroarch.aarch64", intent.getStringExtra("DATADIR"))
+        assertEquals(setOf("ROM", "LIBRETRO", "CONFIGFILE"), intent.extras!!.keySet())
+    }
+
+    @Test fun spotsTheGooglePlayBuild() {
+        installRetroArch("com.retroarch")
+        val launcher = RetroArchLauncher(app, GameFiles(app))
+        shadowOf(app.packageManager).setInstallSourceInfo("com.retroarch", "com.android.vending", "com.android.vending")
+        assertTrue(launcher.isPlayStoreBuild())
+        shadowOf(app.packageManager).setInstallSourceInfo("com.retroarch", "org.fdroid.fdroid", "org.fdroid.fdroid")
+        assertEquals(false, launcher.isPlayStoreBuild())
+        assertEquals("Gambatte", launcher.coreDisplayName("gambatte"))
     }
 
     @Test fun prefersTheInstalledBuild() {

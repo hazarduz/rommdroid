@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
-import android.provider.Settings
 import com.rommdroid.data.Game
 import com.rommdroid.data.GameFiles
 import com.rommdroid.data.GameSource
@@ -19,6 +18,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class RetroArchException(message: String) : Exception(message)
+
+/** How RetroArch's core downloader names each core. */
+val CORE_NAMES = mapOf(
+    "genesis_plus_gx" to "Genesis Plus GX", "picodrive" to "PicoDrive", "fceumm" to "FCEUmm", "snes9x" to "Snes9x",
+    "mupen64plus_next_gles3" to "Mupen64Plus-Next", "gambatte" to "Gambatte", "mgba" to "mGBA", "melonds" to "melonDS",
+    "pcsx_rearmed" to "PCSX-ReARMed", "mednafen_pce_fast" to "Beetle PCE FAST", "mednafen_ngp" to "Beetle NeoPop",
+    "mednafen_wswan" to "Beetle WonderSwan", "handy" to "Handy", "stella2014" to "Stella 2014", "citra" to "Citra",
+)
 
 /**
  * Launches the installed RetroArch app straight into a game with the right core, the way
@@ -38,6 +45,24 @@ class RetroArchLauncher(private val context: Context, private val files: GameFil
 
     fun isInstalled() = installedPackage() != null
 
+    /** Which store installed RetroArch ("com.android.vending" = Google Play), if Android says. */
+    fun installer(pkg: String? = installedPackage()): String? = pkg?.let {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 30) context.packageManager.getInstallSourceInfo(it).installingPackageName
+            else @Suppress("DEPRECATION") context.packageManager.getInstallerPackageName(it)
+        }.getOrNull()
+    }
+
+    /**
+     * The Google Play build of RetroArch is known not to start games from other apps on many
+     * devices (it shows a black screen), and lacks some cores. ES-DE recommends the retroarch.com,
+     * F-Droid or Galaxy Store builds instead.
+     */
+    fun isPlayStoreBuild(): Boolean = installer() == "com.android.vending"
+
+    /** RetroArch's own name for the core a system uses, as shown in its core downloader. */
+    fun coreDisplayName(core: String) = CORE_NAMES[core] ?: core
+
     /** Shared folder RomM downloads are copied to so RetroArch can read them. */
     val exportFolder = "${Environment.DIRECTORY_DOWNLOADS}/RomMDroid"
 
@@ -45,18 +70,12 @@ class RetroArchLauncher(private val context: Context, private val files: GameFil
         val pkg = installedPackage() ?: throw RetroArchException("RetroArch isn't installed. Get it from the Play Store or retroarch.com, then try again.")
         val core = game.platform?.core ?: throw RetroArchException("No RetroArch core is set for ${game.platform?.name ?: "this system"}.")
         val rom = romPath(game)
-        val app = context.packageManager.getApplicationInfo(pkg, 0)
-        val external = "${Environment.getExternalStorageDirectory().absolutePath}/Android/data/$pkg/files"
+        // Exactly what ES-DE sends: config file, core and game (resources/systems/android/es_systems.xml).
         val intent = Intent(Intent.ACTION_MAIN)
             .setComponent(ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture"))
+            .putExtra("CONFIGFILE", "${Environment.getExternalStorageDirectory().absolutePath}/Android/data/$pkg/files/retroarch.cfg")
+            .putExtra("LIBRETRO", "/data/data/$pkg/cores/${core}_libretro_android.so")
             .putExtra("ROM", rom)
-            .putExtra("LIBRETRO", "${app.dataDir}/cores/${core}_libretro_android.so")
-            .putExtra("CONFIGFILE", "$external/retroarch.cfg")
-            .putExtra("IME", Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD))
-            .putExtra("DATADIR", app.dataDir)
-            .putExtra("APK", app.sourceDir)
-            .putExtra("SDCARD", Environment.getExternalStorageDirectory().absolutePath)
-            .putExtra("EXTERNAL", external)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         context.startActivity(intent)
     }

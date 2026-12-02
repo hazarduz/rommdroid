@@ -173,13 +173,13 @@ class MainActivity : ComponentActivity() {
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
                                         retroArch = {
-                                            com.rommdroid.ui.RetroArchSettings(settings, vm.retroArch.isInstalled(), { change ->
+                                            com.rommdroid.ui.RetroArchSettings(settings, vm.retroArch.isInstalled(), playStoreBuild = vm.retroArch.isPlayStoreBuild(), onUpdate = { change ->
                                                 vm.updateSettings(change)
                                                 if (vm.settings.value.useRetroArch && android.os.Build.VERSION.SDK_INT < 29) {
                                                     storagePermission.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                                                 }
                                             }) {
-                                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.retroarch.aarch64")))
+                                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.retroarch.com/?page=platforms")))
                                             }
                                         },
                                         retroAchievements = {

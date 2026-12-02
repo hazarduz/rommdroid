@@ -30,12 +30,12 @@ import com.rommdroid.ui.theme.Retro
 @Composable
 fun LaunchDialog(state: LaunchState, onDismiss: () -> Unit) {
     if (state is LaunchState.Idle) return
-    Dialog(onDismissRequest = { if (state is LaunchState.Failed) onDismiss() }) { LaunchCard(state, onDismiss) }
+    Dialog(onDismissRequest = { if (state is LaunchState.Failed || state is LaunchState.Confirm) onDismiss() }) { LaunchCard(state, onDismiss) }
 }
 
 @Composable
 fun LaunchCard(state: LaunchState, onDismiss: () -> Unit) {
-        val game = when (state) { is LaunchState.Working -> state.game; is LaunchState.Failed -> state.game; else -> return }
+        val game = when (state) { is LaunchState.Working -> state.game; is LaunchState.Failed -> state.game; is LaunchState.Confirm -> state.game; else -> return }
         val accent = game.platform?.let { Color(it.accent) } ?: Retro.Violet
         Column(
             Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Retro.Panel)
@@ -59,6 +59,16 @@ fun LaunchCard(state: LaunchState, onDismiss: () -> Unit) {
                     Text(state.message, style = MaterialTheme.typography.bodySmall, color = Retro.Ink)
                     Spacer(Modifier.height(14.dp))
                     PixelButton("OK", onDismiss, Modifier.fillMaxWidth(), height = 44.dp)
+                }
+                is LaunchState.Confirm -> {
+                    Text(state.title.uppercase(), fontFamily = PixelFont, fontSize = 12.sp, color = accent)
+                    Spacer(Modifier.height(8.dp))
+                    Text(state.message, style = MaterialTheme.typography.bodySmall, color = Retro.Ink)
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                        PixelButton("Cancel", onDismiss, Modifier.weight(1f), color = Retro.PanelHi, height = 44.dp)
+                        PixelButton(state.confirmLabel, state.confirm, Modifier.weight(1f), color = Retro.Violet, height = 44.dp)
+                    }
                 }
                 else -> {}
             }

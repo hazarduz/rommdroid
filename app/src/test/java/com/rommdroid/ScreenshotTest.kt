@@ -186,9 +186,16 @@ class ScreenshotTest {
         Phone("settings") {
             Box(Modifier.padding(16.dp)) {
                 com.rommdroid.ui.screens.Card("RetroArch", Retro.Violet) {
-                    com.rommdroid.ui.RetroArchSettings(settings.copy(useRetroArch = true), installed = true, {}, {})
+                    com.rommdroid.ui.RetroArchSettings(settings.copy(useRetroArch = true), installed = true, onUpdate = {}, onGetRetroArch = {})
                 }
             }
+        }
+    }
+    @Test fun retroArchCheck() = shot("26_retroarch_check") {
+        Phone("home") { HomeScreen(lib, {}, {}, {}, {}, {}, {}) }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).padding(28.dp), contentAlignment = Alignment.Center) {
+            com.rommdroid.ui.LaunchCard(com.rommdroid.ui.LaunchState.Confirm(games.first { it.title == "Pixel Quest" }, "Before you play",
+                "RetroArch needs the Gambatte core for Game Boy: in RetroArch open Main Menu → Load Core → Download a Core → Gambatte. Without it RetroArch just shows a black screen.", "Play") {}) {}
         }
     }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }

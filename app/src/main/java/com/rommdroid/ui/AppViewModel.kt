@@ -29,6 +29,8 @@ sealed interface LaunchState {
     data object Idle : LaunchState
     data class Working(val game: Game, val step: String, val progress: Float?) : LaunchState
     data class Failed(val game: Game, val message: String) : LaunchState
+    /** A question before launching: [confirm] carries on, dismissing cancels. */
+    data class Confirm(val game: Game, val title: String, val message: String, val confirmLabel: String, val confirm: () -> Unit) : LaunchState
 }
 
 class AppViewModel : ViewModel() {
@@ -102,8 +104,33 @@ class AppViewModel : ViewModel() {
     /** Set when a game was handed to RetroArch, so achievements refresh when the player comes back. */
     var returnedFromRetroArch = false
 
-    fun play(activity: Activity, game: Game, forceExternal: Boolean = false, forceRetroArch: Boolean = false) {
+    private val raPrefs = app.getSharedPreferences("retroarch", android.content.Context.MODE_PRIVATE)
+
+    fun play(activity: Activity, game: Game, forceExternal: Boolean = false, forceRetroArch: Boolean = false, checked: Boolean = false) {
         if (_launch.value is LaunchState.Working) return
+        val platform = game.platform
+        val core = platform?.core
+        val viaRetroArch = !forceExternal && core != null && (forceRetroArch || (settings.value.useRetroArch && retroArch.isInstalled()))
+        if (viaRetroArch && !checked) {
+            val coreName = retroArch.coreDisplayName(core!!)
+            val playStore = retroArch.isPlayStoreBuild()
+            if (playStore || !raPrefs.getBoolean("core_ok_$core", false)) {
+                val coreStep = "RetroArch needs the $coreName core for ${platform.name}: in RetroArch open Main Menu → Load Core → Download a Core → $coreName. " +
+                    "Without it RetroArch just shows a black screen."
+                _launch.value = LaunchState.Confirm(
+                    game,
+                    title = if (playStore) "Google Play RetroArch" else "Before you play",
+                    message = if (playStore) "You have the Google Play version of RetroArch, which often can't start games from other apps (black screen). " +
+                        "RetroArch from retroarch.com, F-Droid or the Galaxy Store works.\n\n$coreStep" else coreStep,
+                    confirmLabel = if (playStore) "Play anyway" else "Play",
+                ) {
+                    raPrefs.edit().putBoolean("core_ok_$core", true).apply()
+                    _launch.value = LaunchState.Idle
+                    play(activity, game, forceExternal, forceRetroArch, checked = true)
+                }
+                return
+            }
+        }
         viewModelScope.launch {
             try {
                 val platform = game.platform ?: error("Unknown platform")
@@ -117,8 +144,6 @@ class AppViewModel : ViewModel() {
                     job.cancel()
                     result.getOrThrow()
                 }
-                val viaRetroArch = !forceExternal && platform.core != null &&
-                    (forceRetroArch || (settings.value.useRetroArch && retroArch.isInstalled()))
                 val useBuiltIn = !forceExternal && !viaRetroArch && settings.value.useBuiltIn(platform)
                 if (viaRetroArch) {
                     _launch.value = LaunchState.Working(game, "Starting RetroArch", null)
