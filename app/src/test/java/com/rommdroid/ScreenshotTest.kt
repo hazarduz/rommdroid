@@ -99,6 +99,8 @@ class ScreenshotTest {
         recents = recents,
         connection = ConnectionState.Connected("4.4.0", "player1"),
         downloaded = setOf(games.first { it.title == "Starfall Tactics" }.key, games.first { it.title == "Pixel Quest" }.key),
+        downloadedGames = listOf(games.first { it.title == "Starfall Tactics" }, games.first { it.title == "Pixel Quest" }),
+        downloadedBytes = 9_437_184,
         downloads = mapOf(games.first { it.title == "Mole Patrol" }.key to 0.42f),
     )
     private val settings = SettingsState(rommUrl = "http://192.168.1.20:8080", rommUser = "player1", rommPassword = "secret", romFolders = listOf("content://com.android.externalstorage.documents/tree/primary%3ARoms"), onboarded = true)
@@ -121,6 +123,25 @@ class ScreenshotTest {
     }
 
     @Test fun home() = shot("01_home") { Phone("home") { HomeScreen(lib, {}, {}, {}, {}, {}, {}) } }
+    @Test fun homeWithUpdate() = shot("18_home_update_available") {
+        Phone("home") {
+            HomeScreen(lib, {}, {}, {}, {}, {}, {}, banner = {
+                com.rommdroid.ui.UpdateBanner(com.rommdroid.update.UpdateState.Available(RELEASE), null, {}, {}, {})
+            })
+        }
+    }
+    @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
+    @Test fun settingsUpdates() = shot("20_settings_updates") {
+        Phone("settings") {
+            Box(Modifier.padding(16.dp)) {
+                com.rommdroid.ui.screens.Card("App updates", Retro.Mint) {
+                    com.rommdroid.ui.UpdateSettings(com.rommdroid.update.UpdateState.Downloading(RELEASE, 0.58f), "0.3.0", "hazarduz/rommdroid", true, {}, {}, {}, {})
+                }
+            }
+        }
+    }
+    private val RELEASE = com.rommdroid.update.AppRelease("0.4.0", "- Faster cover art sync\n- New CRT filter\n- Fixes for Game Boy saves", "https://example.invalid/RomMDroid.apk", 3_600_000, "")
+
     @Test fun systems() = shot("02_systems") { Phone("systems") { SystemsScreen(lib) {} } }
     @Test fun platformGb() = shot("03_platform_gameboy") { Phone("x") { PlatformScreen(Platforms.byId("gb")!!, lib, settings, null, {}, {}) } }
     @Test fun platformMd() = shot("04_platform_megadrive") { Phone("x") { PlatformScreen(Platforms.byId("md")!!, lib, settings, com.rommdroid.data.CoreManager.CoreState.Ready, {}, {}) } }

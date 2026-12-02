@@ -34,8 +34,10 @@ class GameFiles(private val context: Context) {
                 val files = dir.listFiles()?.filter { !it.name.endsWith(".part") }.orEmpty()
                 val zip = files.firstOrNull { it.extension.equals("zip", true) }
                 if (zip != null) {
+                    val stamp = dir.lastModified()
                     unzip(zip, dir)
                     zip.delete()
+                    dir.setLastModified(stamp)
                 }
                 pickLaunchFile(dir, game.platform) ?: throw IllegalStateException("No playable file found in download")
             }

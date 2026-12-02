@@ -89,6 +89,7 @@ fun SettingsScreen(
     onDeleteCore: (String) -> Unit,
     onSyncNow: () -> Unit = {},
     onClearArtwork: () -> Unit = {},
+    updates: (@Composable () -> Unit)? = null,
 ) {
     val connection = lib.connection
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -234,6 +235,7 @@ fun SettingsScreen(
                 PixelButton("Import BIOS", onImportBios, color = Retro.PanelHi, icon = Icons.Filled.Memory, height = 44.dp)
             }
         }
+        if (updates != null) item { Card("App updates", Retro.Mint) { updates() } }
         item {
             Card("About", Retro.InkDim) {
                 Text("RomMDroid ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)

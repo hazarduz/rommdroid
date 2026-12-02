@@ -30,6 +30,9 @@ data class LibraryState(
     val connection: ConnectionState = ConnectionState.NotConfigured,
     val downloads: Map<String, Float> = emptyMap(),
     val downloaded: Set<String> = emptySet(),
+    /** RomM games saved on this device, most recently downloaded first. */
+    val downloadedGames: List<Game> = emptyList(),
+    val downloadedBytes: Long = 0,
     val lastError: String? = null,
     /** Cover art being saved for offline use: done / total (total 0 = nothing to do). */
     val artworkDone: Int = 0,
@@ -37,6 +40,10 @@ data class LibraryState(
     val artworkSaved: Int = 0,
 ) {
     val matchedLocal: Int get() = local.count { it.matchedRommId != null }
+    /** Everything playable without a connection: RomM downloads (newest first), then folder games. */
+    val onDevice: List<Game> get() = downloadedGames + local
+    val onDeviceCount: Int get() = downloadedGames.size + local.size
+    fun isOnDevice(g: Game) = g.source == GameSource.LOCAL || g.key in downloaded
     val all: List<Game> get() = local + romm
     fun gamesFor(platformId: String) = all.filter { it.platformId == platformId }
     fun countFor(platformId: String) = all.count { it.platformId == platformId }
@@ -193,9 +200,19 @@ class LibraryRepository(
     }
 
     private fun refreshDownloaded() {
-        val keys = _state.value.romm.filter { files.isDownloaded(it) }.map { it.key }.toSet() +
-            _state.value.recents.map { it.game }.filter { files.isDownloaded(it) }.map { it.key }
-        _state.update { it.copy(downloaded = keys) }
+        val st = _state.value
+        val games = (st.romm + st.recents.map { it.game } + st.rommRecent)
+            .filter { it.source == GameSource.ROMM }
+            .distinctBy { it.key }
+            .filter { files.isDownloaded(it) }
+            .sortedByDescending { files.rommDir(it).lastModified() }
+        _state.update {
+            it.copy(
+                downloaded = games.map { g -> g.key }.toSet(),
+                downloadedGames = games,
+                downloadedBytes = games.sumOf { g -> files.downloadedSize(g) },
+            )
+        }
     }
 
     fun markPlayed(game: Game) {

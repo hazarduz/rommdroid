@@ -101,6 +101,8 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onRefresh: () -> Unit,
     onAllSystems: () -> Unit,
+    onOnDevice: () -> Unit = {},
+    banner: @Composable () -> Unit = {},
 ) {
     val platforms = rememberPlatforms(lib) {
         val withGames = Platforms.all.filter { lib.countFor(it.id) > 0 }
@@ -118,12 +120,13 @@ fun HomeScreen(
                 }
             }
         }
+        item { banner() }
         item {
             val last = lib.recents.firstOrNull()?.game
             if (last != null) ContinueHero(last, onPlay = { onPlay(last) }, onOpen = { onGame(last) })
             else WelcomeHero(lib, onSettings)
         }
-        item { StatsStrip(lib) }
+        item { StatsStrip(lib, onOnDevice, onAllSystems) }
         if (lib.recents.size > 1) {
             item { SectionHeader("Recently played") }
             item {
@@ -152,13 +155,18 @@ fun HomeScreen(
                 }
             }
         }
-        val localPicks = lib.local.shuffled(java.util.Random(lib.local.size.toLong())).take(12)
-        if (localPicks.isNotEmpty()) {
-            item { SectionHeader("On this device") }
+        // Downloads first (newest first) so a game you just fetched from RomM is right here.
+        val onDevice = lib.onDevice.take(20)
+        if (onDevice.isNotEmpty()) {
+            item {
+                SectionHeader("On this device") {
+                    Text("ALL ${lib.onDeviceCount} ›", fontFamily = LabelFont, color = Retro.Mint, modifier = Modifier.retroClickable { onOnDevice() }.padding(6.dp))
+                }
+            }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(localPicks, key = { it.key }) { g ->
-                        GameCard(g, false, null, Modifier.width(128.dp), showPlatform = true) { onGame(g) }
+                    items(onDevice, key = { "dev-" + it.key }) { g ->
+                        GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], Modifier.width(128.dp), showPlatform = true) { onGame(g) }
                     }
                 }
             }
@@ -221,17 +229,17 @@ private fun WelcomeHero(lib: LibraryState, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun StatsStrip(lib: LibraryState) {
+private fun StatsStrip(lib: LibraryState, onOnDevice: () -> Unit, onSystems: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Stat("Games", lib.all.size.toString(), Retro.Violet, Modifier.weight(1f))
-        Stat("Local", lib.local.size.toString(), Retro.Amber, Modifier.weight(1f))
-        Stat("RomM", lib.romm.size.toString(), Retro.Mint, Modifier.weight(1f))
+        Stat("Games", lib.all.size.toString(), Retro.Violet, Modifier.weight(1f), onSystems)
+        Stat("On device", lib.onDeviceCount.toString(), Retro.Amber, Modifier.weight(1f), onOnDevice)
+        Stat("In RomM", lib.romm.size.toString(), Retro.Mint, Modifier.weight(1f), onSystems)
     }
 }
 
 @Composable
-private fun Stat(label: String, value: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Retro.Panel).border(1.dp, Retro.Line, RoundedCornerShape(12.dp)).padding(12.dp)) {
+private fun Stat(label: String, value: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.retroClickable(RoundedCornerShape(12.dp)) { onClick() }.background(Retro.Panel).border(1.dp, Retro.Line, RoundedCornerShape(12.dp)).padding(12.dp)) {
         Text(value, fontFamily = PixelFont, fontSize = 16.sp, color = color)
         Spacer(Modifier.height(6.dp))
         Text(label.uppercase(), fontFamily = LabelFont, fontSize = 11.sp, color = Retro.InkDim)

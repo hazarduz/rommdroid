@@ -17,6 +17,7 @@ class RomMDroidApp : Application(), ImageLoaderFactory {
     lateinit var settings: Settings; private set
     lateinit var repo: LibraryRepository; private set
     lateinit var cores: CoreManager; private set
+    lateinit var updates: com.rommdroid.update.UpdateManager; private set
     private val http by lazy { RommClient.defaultHttp() }
 
     override fun onCreate() {
@@ -24,6 +25,7 @@ class RomMDroidApp : Application(), ImageLoaderFactory {
         instance = this
         settings = Settings(this)
         cores = CoreManager(this, http)
+        updates = com.rommdroid.update.UpdateManager(this, http)
         repo = LibraryRepository(this, settings, RommClient(http), LocalLibrary(this), GameFiles(this), ArtworkCache(this, http), MetadataMatcher(this))
     }
 

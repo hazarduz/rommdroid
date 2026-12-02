@@ -101,7 +101,7 @@ fun SystemsScreen(lib: LibraryState, onPlatform: (Platform) -> Unit) {
     }
 }
 
-enum class SourceFilter(val label: String) { ALL("All"), LOCAL("Device"), ROMM("RomM"), READY("Ready to play") }
+enum class SourceFilter(val label: String) { ALL("All"), ON_DEVICE("On device"), ROMM("From RomM") }
 
 @Composable
 fun PlatformScreen(
@@ -117,9 +117,8 @@ fun PlatformScreen(
     val games = lib.gamesFor(platform.id).filter {
         when (filter) {
             SourceFilter.ALL -> true
-            SourceFilter.LOCAL -> it.source == GameSource.LOCAL
+            SourceFilter.ON_DEVICE -> lib.isOnDevice(it)
             SourceFilter.ROMM -> it.source == GameSource.ROMM
-            SourceFilter.READY -> it.source == GameSource.LOCAL || it.key in lib.downloaded
         }
     }.filter { query.isBlank() || it.title.contains(query, ignoreCase = true) }
 
@@ -259,6 +258,54 @@ fun SearchToggle(value: String, onChange: (String) -> Unit, hint: String, modifi
                 ) { Icon(Icons.Filled.Close, "Clear search", tint = Retro.Ink, modifier = Modifier.size(20.dp)) }
             }
         }
+    }
+}
+
+/** Every game that plays without a connection: RomM downloads first, then folder games. */
+@Composable
+fun OnDeviceScreen(lib: LibraryState, onBack: () -> Unit, onGame: (Game) -> Unit) {
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val games = lib.onDevice.filter { filter == null || it.platformId == filter }
+    val platforms = Platforms.all.filter { p -> lib.onDevice.any { it.platformId == p.id } }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(118.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(Retro.Panel)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Retro.Ink)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text("ON THIS DEVICE", fontFamily = PixelFont, fontSize = 16.sp, color = Retro.Ink)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "${lib.downloadedGames.size} downloaded from RomM (${humanSize(lib.downloadedBytes)}) · ${lib.local.size} in your ROM folders. These play without a connection.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Retro.InkDim,
+                )
+                if (platforms.size > 1) {
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(platforms, key = { it.id }) { p ->
+                            FilterChip(
+                                selected = filter == p.id, onClick = { filter = if (filter == p.id) null else p.id },
+                                label = { Text(p.shortName, fontFamily = LabelFont) },
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(p.accent).copy(alpha = 0.35f)),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (games.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            EmptyState("Nothing here yet", "Download a game from RomM (open it and press Download) or add a ROM folder in Settings.")
+        }
+        items(games, key = { it.key }) { g -> GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], showPlatform = true) { onGame(g) } }
     }
 }
 

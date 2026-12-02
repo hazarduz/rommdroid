@@ -107,6 +107,9 @@ class MainActivity : ComponentActivity() {
                 val settings by vm.settingsState.collectAsStateWithLifecycle()
                 val cores by vm.coreStates.collectAsStateWithLifecycle()
                 val launch by vm.launch.collectAsStateWithLifecycle()
+                val update by vm.updateState.collectAsStateWithLifecycle()
+                val dismissedUpdate by vm.dismissedUpdate.collectAsStateWithLifecycle()
+                val autoUpdate by vm.autoUpdateCheck.collectAsStateWithLifecycle()
                 val wide = calculateWindowSizeClass(this).widthSizeClass != WindowWidthSizeClass.Compact
                 val backStack by nav.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route
@@ -142,7 +145,14 @@ class MainActivity : ComponentActivity() {
                                         onSettings = { nav.goTab("settings") },
                                         onRefresh = vm::refresh,
                                         onAllSystems = { nav.goTab("systems") },
+                                        onOnDevice = { nav.navigate("ondevice") },
+                                        banner = {
+                                            com.rommdroid.ui.UpdateBanner(update, dismissedUpdate, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::dismissUpdate)
+                                        },
                                     )
+                                }
+                                composable("ondevice") {
+                                    com.rommdroid.ui.screens.OnDeviceScreen(lib, onBack = { nav.popBackStack() }) { nav.navigate("game/${Uri.encode(it.key)}") }
                                 }
                                 composable("systems") { SystemsScreen(lib) { nav.navigate("platform/${it.id}") } }
                                 composable("search") { SearchScreen(lib) { nav.navigate("game/${Uri.encode(it.key)}") } }
@@ -154,6 +164,12 @@ class MainActivity : ComponentActivity() {
                                         onAddFolder = { pickFolder.launch(null) }, onImportBios = { pickBios.launch(arrayOf("*/*")) },
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
+                                        updates = {
+                                            com.rommdroid.ui.UpdateSettings(
+                                                update, vm.updates.currentVersion, vm.updates.repo, autoUpdate, vm::setAutoUpdateCheck,
+                                                { vm.checkForUpdates() }, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) },
+                                            )
+                                        },
                                     )
                                 }
                                 composable("platform/{id}") { e ->
@@ -184,6 +200,11 @@ class MainActivity : ComponentActivity() {
               }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.resumeUpdateIfAllowed()
     }
 
     /** L1 / R1 on a controller switch between the main tabs. */

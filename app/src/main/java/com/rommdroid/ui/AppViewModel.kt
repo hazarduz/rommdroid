@@ -37,6 +37,23 @@ class AppViewModel : ViewModel() {
     val library: StateFlow<LibraryState> = repo.state
     val settingsState: StateFlow<SettingsState> = settings.state
     val coreStates: StateFlow<Map<String, CoreManager.CoreState>> = cores.states
+    val updates = app.updates
+    val updateState = updates.state
+    val dismissedUpdate = kotlinx.coroutines.flow.MutableStateFlow(updates.dismissedVersion)
+    val autoUpdateCheck = kotlinx.coroutines.flow.MutableStateFlow(updates.autoCheck)
+
+    init { viewModelScope.launch { updates.checkIfDue() } }
+
+    fun checkForUpdates() = viewModelScope.launch { updates.check() }
+    fun installUpdate(release: com.rommdroid.update.AppRelease) = viewModelScope.launch { updates.downloadAndInstall(release) }
+    fun dismissUpdate(release: com.rommdroid.update.AppRelease) { updates.dismissedVersion = release.version; dismissedUpdate.value = release.version }
+    fun setAutoUpdateCheck(v: Boolean) { updates.autoCheck = v; autoUpdateCheck.value = v; if (v) viewModelScope.launch { updates.checkIfDue() } }
+
+    /** After the user comes back from allowing installs, carry on with the update. */
+    fun resumeUpdateIfAllowed() {
+        val st = updates.state.value
+        if (st is com.rommdroid.update.UpdateState.NeedsPermission && updates.canInstall()) installUpdate(st.release)
+    }
 
     private val _launch = MutableStateFlow<LaunchState>(LaunchState.Idle)
     val launch: StateFlow<LaunchState> = _launch.asStateFlow()

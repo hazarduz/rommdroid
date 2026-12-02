@@ -194,7 +194,8 @@ class RommClient(private val http: OkHttpClient) {
      */
     suspend fun download(cfg: Config, game: Game, dir: File, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val id = game.rommId ?: throw RommException("Not a RomM game")
-        val name = if (game.multiFile) "${game.fileName}.zip" else game.fileName
+        // RomM adds ".zip" itself when it bundles several files.
+        val name = game.fileName
         val url = cfg.base.newBuilder()
             .addPathSegments("api/roms/$id/content")
             .addPathSegment(name)

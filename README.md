@@ -20,6 +20,7 @@ Requires Android 7.0 or later. 64-bit ARM devices get the best core selection.
 
 - **Two sources, one shelf** – local folders (via the system folder picker, no broad storage permission) and RomM (platforms, covers, summaries, downloads on demand).
 - **Artwork & info from RomM, automatically** – every sync pulls cover art, descriptions, year, genres, developer/publisher, players, rating and screenshots from RomM, and saves the covers on the device so the shelf looks complete offline. Games in your **local folders** get the same artwork and info when they match a RomM entry (same file name, same name without region tags, or the same CRC32 for cartridge games). Settings → *Artwork & info from RomM* has on/off switches, Wi-Fi only, *Sync now* and *Re-download*.
+- **Downloads stay on the device** – games downloaded from RomM count as *On device*, show up first in the **On this device** row on Home (tap *On device* or *All ›* for the full list) and under the *On device* filter of each system, and play without a connection.
 - **Built-in emulation** – the emulator core for a system is downloaded from the official libretro buildbot the first time you play it, and kept for next time.
 - **Touch controls** styled per system (Game Boy, Mega Drive 6-button, PlayStation shapes, DS, N64 analog stick…):
   - fade out after **10 seconds** without touches (Settings → Touch controls: Never/5/10/15/30 s); any touch brings them back,
@@ -29,6 +30,30 @@ Requires Android 7.0 or later. 64-bit ARM devices get the best core selection.
 - **In-game menu** – 3 save-state slots, automatic resume, fast-forward, screen filters (sharp, CRT scanlines, LCD, smooth), restart.
 - **External emulators** – any system can be switched to open games in another installed app (recommended for 3DS, e.g. Azahar).
 - **Works with a D-pad** – everything is focusable for TV remotes and controllers; L1/R1 switch tabs. Appears in the Android TV launcher.
+
+## Updates
+
+RomMDroid updates itself. It checks this repository's GitHub Releases on start-up (at most every 6 hours, or **Settings → App updates → Check now**). When a newer version is out, a banner on Home offers **Update now**: the APK downloads in the app and Android installs it over the current one. Settings, saves and downloads are kept.
+
+- The first time, Android asks you to allow RomMDroid to "install unknown apps". The banner opens that setting for you.
+- On Android 12 and later, once RomMDroid has installed an update itself, later updates usually install without a prompt. Older Android versions show a quick confirmation each time.
+
+### Publishing an update
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Commit, then tag the commit with the same version and push the tag:
+
+   ```bash
+   git tag v0.3.1
+   ```
+
+   ```bash
+   git push origin v0.3.1
+   ```
+
+3. The *Build APK* workflow builds and signs the APK, checks it, and publishes it as a GitHub release. Installed apps see it on their next check.
+
+The tag must match `versionName` (the workflow refuses otherwise), and releases must be signed with the same key (`keystore/rommdroid.jks`) or Android rejects the update. To point the updater at a different repository, build with `-PupdateRepo=owner/name`.
 
 ## Supported systems
 
