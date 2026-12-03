@@ -88,6 +88,7 @@ fun ConnectionChip(state: ConnectionState, onClick: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     lib: LibraryState,
@@ -107,8 +108,12 @@ fun HomeScreen(
         (withGames + featured).distinct().sortedBy { it.name.lowercase() }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Pinned: the logo, RomM status and refresh stay at the top while the shelf scrolls.
+        stickyHeader {
+            Row(
+                Modifier.fillMaxWidth().background(Retro.Night.copy(alpha = 0.96f)).padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Logo(Modifier.weight(1f))
                 ConnectionChip(lib.connection, onSettings)
                 IconButton(onClick = onRefresh) {

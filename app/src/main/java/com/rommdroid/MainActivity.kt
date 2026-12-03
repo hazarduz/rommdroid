@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Home
@@ -134,7 +135,9 @@ class MainActivity : ComponentActivity() {
                     containerColor = Retro.Night,
                     bottomBar = { if (showNav && !wide) BottomNav(route) { nav.goTab(it) } },
                 ) { pad ->
-                    Row(Modifier.fillMaxSize().retroBackdrop().padding(pad)) {
+                    // The Scaffold's padding already covers the status and navigation bars; mark those
+                    // insets as used so safeDrawingPadding below doesn't add them a second time.
+                    Row(Modifier.fillMaxSize().retroBackdrop().padding(pad).consumeWindowInsets(pad)) {
                         if (showNav && wide) SideNav(route) { nav.goTab(it) }
                         Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                             NavHost(nav, startDestination = start) {
