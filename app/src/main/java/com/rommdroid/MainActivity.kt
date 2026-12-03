@@ -175,6 +175,10 @@ class MainActivity : ComponentActivity() {
                                         onAddFolder = { pickFolder.launch(null) }, onImportBios = { pickBios.launch(arrayOf("*/*")) },
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
+                                        screens = {
+                                            val second = remember(settings) { com.rommdroid.game.Displays.second(this@MainActivity)?.let { com.rommdroid.game.Displays.info(it) } }
+                                            com.rommdroid.ui.ScreensSettings(settings, second, vm::updateSettings)
+                                        },
                                         retroArch = {
                                             com.rommdroid.ui.RetroArchSettings(settings, vm.retroArch.isInstalled(), playStoreBuild = vm.retroArch.isPlayStoreBuild(), onUpdate = { change ->
                                                 vm.updateSettings(change)

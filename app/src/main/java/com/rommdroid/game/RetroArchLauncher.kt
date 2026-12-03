@@ -66,7 +66,7 @@ class RetroArchLauncher(private val context: Context, private val files: GameFil
     /** Shared folder RomM downloads are copied to so RetroArch can read them. */
     val exportFolder = "${Environment.DIRECTORY_DOWNLOADS}/RomMDroid"
 
-    suspend fun launch(game: Game) {
+    suspend fun launch(game: Game, options: android.os.Bundle? = null) {
         val pkg = installedPackage() ?: throw RetroArchException("RetroArch isn't installed. Get it from the Play Store or retroarch.com, then try again.")
         val core = game.platform?.core ?: throw RetroArchException("No RetroArch core is set for ${game.platform?.name ?: "this system"}.")
         val rom = romPath(game)
@@ -78,7 +78,7 @@ class RetroArchLauncher(private val context: Context, private val files: GameFil
             .putExtra("LIBRETRO", "/data/data/$pkg/cores/${core}_libretro_android.so")
             .putExtra("ROM", rom)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        context.startActivity(intent)
+        context.startActivity(intent, options)
     }
 
     /**

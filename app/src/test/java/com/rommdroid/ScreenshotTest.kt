@@ -198,6 +198,15 @@ class ScreenshotTest {
                 "RetroArch needs the Gambatte core for Game Boy: in RetroArch open Main Menu → Load Core → Download a Core → Gambatte. Without it RetroArch just shows a black screen.", "Play") {}) {}
         }
     }
+    @Test fun settingsScreens() = shot("27_settings_screens") {
+        Phone("settings") {
+            Box(Modifier.padding(16.dp)) {
+                com.rommdroid.ui.screens.Card("Screens", Retro.Mint) {
+                    com.rommdroid.ui.ScreensSettings(settings, com.rommdroid.game.Displays.Info(2, "Secondary display", 1240, 1080)) {}
+                }
+            }
+        }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

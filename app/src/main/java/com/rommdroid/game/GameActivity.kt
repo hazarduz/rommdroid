@@ -3,6 +3,8 @@ package com.rommdroid.game
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
+import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -149,6 +151,7 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
             isFocusableInTouchMode = false
         }
         lifecycle.addObserver(retroView)
+        setUpDualScreen()
         // Runs after the view's own resume handler: keeps the game paused while the menu is open.
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) { if (menuOpen) pauseEmulation() }
@@ -188,6 +191,53 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
         })
 
         setContent { RomMDroidTheme { GameScreen() } }
+        // Open the second-screen window once this one is attached.
+        dual?.presentation?.let { p -> window.decorView.post { runCatching { p.show() }.onFailure { showToast("Couldn't use the second screen") } } }
+    }
+
+    // ---------- Nintendo DS on two screens ----------
+
+    private class Dual(val other: Display, val mainSlice: ScreenSliceView, val secondSlice: ScreenSliceView, val presentation: DsSecondScreen, val mirror: FrameMirror)
+    private var dual: Dual? = null
+    private var touchDownTime = 0L
+    private var touching = false
+
+    private fun currentDisplayId(): Int =
+        if (Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else @Suppress("DEPRECATION") windowManager.defaultDisplay.displayId
+
+    private fun wantsDual(): Boolean = game.platformId == "nds" && game.platform?.core == "melonds" && settings.dsDualScreen
+
+    private fun setUpDualScreen() {
+        if (!wantsDual()) return
+        val other = Displays.others(this, currentDisplayId()).firstOrNull() ?: return
+        val swap = settings.dsSwapScreens
+        val smooth = settings.shader == ShaderChoice.SMOOTH
+        // Top screen here and the touch screen on the other display (or the other way round when swapped).
+        val mainSlice = ScreenSliceView(this, bottomHalf = swap, smooth = smooth)
+        val secondSlice = ScreenSliceView(this, bottomHalf = !swap, smooth = smooth)
+        (if (swap) mainSlice else secondSlice).onTouchFrame = ::forwardTouch
+        retroView.holder.setFixedSize(DsLayout.BUFFER_W, DsLayout.BUFFER_H)
+        val mirror = FrameMirror(retroView) { bmp -> mainSlice.show(bmp); secondSlice.show(bmp) }
+        dual = Dual(other, mainSlice, secondSlice, DsSecondScreen(this, other, secondSlice), mirror)
+        lifecycleScope.launch {
+            retroView.getGLRetroEvents().collect { if (it is GLRetroView.GLRetroEvents.FrameRendered) mirror.capture() }
+        }
+        showToast(if (swap) "Top screen on the second display" else "Touch screen on the second display")
+    }
+
+    /** A touch on the DS touch-screen view, as fractions of the stacked frame. */
+    private fun forwardTouch(action: Int, fx: Float, fy: Float) {
+        if (action == MotionEvent.ACTION_UP) {
+            if (!touching) return
+            touching = false
+            frameTouchEvent(retroView, MotionEvent.ACTION_UP, 0f, 0f, touchDownTime).also { retroView.onTouchEvent(it); it.recycle() }
+            return
+        }
+        val first = !touching
+        if (first) { touching = true; touchDownTime = android.os.SystemClock.uptimeMillis() }
+        frameTouchEvent(retroView, if (first) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE, fx, fy, touchDownTime)
+            .also { retroView.onTouchEvent(it); it.recycle() }
+        overlay.onTouch()
     }
 
     // ---------- Compose UI ----------
@@ -206,15 +256,22 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
             // One native container so touches that miss the controls fall through to the game (DS touch screen).
             val manual = mode == OverlayController.Mode.MANUAL_HIDDEN
             val gameHeightPx = with(androidx.compose.ui.platform.LocalDensity.current) { (maxHeight * gameFraction).roundToPx() }
+            val d = dual
             AndroidView(
                 factory = { ctx ->
                     FrameLayout(ctx).apply {
-                        addView(retroView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                        if (d != null) {
+                            // Dual screen: the game renders off to the side, under an opaque view showing this screen's half.
+                            addView(retroView, FrameLayout.LayoutParams(DsLayout.BUFFER_W / 2, DsLayout.BUFFER_H / 2))
+                            addView(d.mainSlice, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                        } else {
+                            addView(retroView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                        }
                         addView(pad, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                     }
                 },
                 update = { root ->
-                    val h = if (portrait) gameHeightPx else FrameLayout.LayoutParams.MATCH_PARENT
+                    val h = if (d != null) DsLayout.BUFFER_H / 2 else if (portrait) gameHeightPx else FrameLayout.LayoutParams.MATCH_PARENT
                     (retroView.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                         if (lp.height != h) { lp.height = h; lp.gravity = android.view.Gravity.TOP; retroView.layoutParams = lp }
                     }
@@ -488,7 +545,9 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
     }
 
     private fun coreVariables(): Array<Variable> = when (game.platform?.core) {
-        "melonds" -> arrayOf(Variable("melonds_touch_mode", "Touch"), Variable("melonds_screen_layout", "Top/Bottom"))
+        "melonds" -> if (wantsDual() && Displays.others(this, currentDisplayId()).isNotEmpty())
+            arrayOf(Variable("melonds_touch_mode", "Touch"), Variable("melonds_screen_layout", "Top/Bottom"), Variable("melonds_screen_gap", "0"))
+            else arrayOf(Variable("melonds_touch_mode", "Touch"), Variable("melonds_screen_layout", "Top/Bottom"))
         "desmume" -> arrayOf(Variable("desmume_pointer_type", "touch"))
         "genesis_plus_gx" -> arrayOf(Variable("genesis_plus_gx_bram", "per game"))
         "pcsx_rearmed" -> arrayOf(Variable("pcsx_rearmed_drc", "enabled"))
@@ -496,6 +555,7 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
     }
 
     override fun onDestroy() {
+        dual?.presentation?.let { runCatching { it.dismiss() } }
         overlay.dispose()
         super.onDestroy()
     }

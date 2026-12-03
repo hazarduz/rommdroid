@@ -104,6 +104,11 @@ class AppViewModel : ViewModel() {
     /** Set when a game was handed to RetroArch, so achievements refresh when the player comes back. */
     var returnedFromRetroArch = false
 
+    /** Opens games on the second screen when the user chose that and one is connected. */
+    private fun gameScreenOptions() = com.rommdroid.game.Displays.launchOptions(
+        com.rommdroid.game.Displays.gameDisplayId(app, settings.value.playOnSecondScreen),
+    )
+
     private val raPrefs = app.getSharedPreferences("retroarch", android.content.Context.MODE_PRIVATE)
 
     fun play(activity: Activity, game: Game, forceExternal: Boolean = false, forceRetroArch: Boolean = false, checked: Boolean = false) {
@@ -147,7 +152,7 @@ class AppViewModel : ViewModel() {
                 val useBuiltIn = !forceExternal && !viaRetroArch && settings.value.useBuiltIn(platform)
                 if (viaRetroArch) {
                     _launch.value = LaunchState.Working(game, "Starting RetroArch", null)
-                    retroArch.launch(game)
+                    retroArch.launch(game, gameScreenOptions())
                     repo.markPlayed(game)
                     returnedFromRetroArch = true
                     _launch.value = LaunchState.Idle
@@ -164,7 +169,7 @@ class AppViewModel : ViewModel() {
                     val file = repo.files.playableFile(game)
                     repo.markPlayed(game)
                     _launch.value = LaunchState.Idle
-                    activity.startActivity(GameActivity.intent(activity, game, file.absolutePath, cores.file(core).absolutePath))
+                    activity.startActivity(GameActivity.intent(activity, game, file.absolutePath, cores.file(core).absolutePath), gameScreenOptions())
                 } else {
                     _launch.value = LaunchState.Working(game, "Opening external emulator", null)
                     val uri: Uri = if (game.source == GameSource.LOCAL) {
@@ -180,7 +185,7 @@ class AppViewModel : ViewModel() {
                     repo.markPlayed(game)
                     _launch.value = LaunchState.Idle
                     try {
-                        activity.startActivity(Intent.createChooser(view, "Play ${game.title} with…"))
+                        activity.startActivity(Intent.createChooser(view, "Play ${game.title} with…"), gameScreenOptions())
                     } catch (e: ActivityNotFoundException) {
                         error("No emulator app is installed that can open this file.")
                     }

@@ -92,6 +92,7 @@ fun SettingsScreen(
     updates: (@Composable () -> Unit)? = null,
     retroAchievements: (@Composable () -> Unit)? = null,
     retroArch: (@Composable () -> Unit)? = null,
+    screens: (@Composable () -> Unit)? = null,
 ) {
     val connection = lib.connection
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -239,6 +240,7 @@ fun SettingsScreen(
         }
         if (retroAchievements != null) item { Card("RetroAchievements", Retro.Amber) { retroAchievements() } }
         if (retroArch != null) item { Card("RetroArch", Retro.Violet) { retroArch() } }
+        if (screens != null) item { Card("Screens", Retro.Mint) { screens() } }
         if (updates != null) item { Card("App updates", Retro.Mint) { updates() } }
         item {
             Card("About", Retro.InkDim) {

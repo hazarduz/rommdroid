@@ -31,6 +31,12 @@ data class SettingsState(
     val matchLocal: Boolean = true,
     /** Hand games to the installed RetroArch app instead of the built-in emulator. */
     val useRetroArch: Boolean = false,
+    /** Start games on the device's second screen (e.g. the AYN Thor's bottom screen). */
+    val playOnSecondScreen: Boolean = false,
+    /** Nintendo DS: top screen on one display, touch screen on the other. */
+    val dsDualScreen: Boolean = true,
+    /** Nintendo DS: swap which display shows which screen. */
+    val dsSwapScreens: Boolean = false,
     /** platformId -> true for built-in core, false for external app. Missing = platform default. */
     val builtInOverrides: Map<String, Boolean> = emptyMap(),
     val onboarded: Boolean = false,
@@ -63,6 +69,9 @@ class Settings(context: Context) {
         rommMetadata = prefs.getBoolean("romm_metadata", true),
         matchLocal = prefs.getBoolean("match_local", true),
         useRetroArch = prefs.getBoolean("use_retroarch", false),
+        playOnSecondScreen = prefs.getBoolean("play_on_second", false),
+        dsDualScreen = prefs.getBoolean("ds_dual", true),
+        dsSwapScreens = prefs.getBoolean("ds_swap", false),
         builtInOverrides = runCatching {
             json.decodeFromString<Map<String, Boolean>>(prefs.getString("builtin_overrides", "{}")!!)
         }.getOrDefault(emptyMap()),
@@ -88,6 +97,9 @@ class Settings(context: Context) {
             .putBoolean("romm_metadata", s.rommMetadata)
             .putBoolean("match_local", s.matchLocal)
             .putBoolean("use_retroarch", s.useRetroArch)
+            .putBoolean("play_on_second", s.playOnSecondScreen)
+            .putBoolean("ds_dual", s.dsDualScreen)
+            .putBoolean("ds_swap", s.dsSwapScreens)
             .putString("builtin_overrides", json.encodeToString(s.builtInOverrides))
             .putBoolean("onboarded", s.onboarded)
             .apply()
