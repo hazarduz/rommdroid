@@ -22,8 +22,8 @@ android {
         applicationId = "com.rommdroid"
         minSdk = 24
         targetSdk = 35
-        versionCode = 24
-        versionName = "0.12.1"
+        versionCode = 25
+        versionName = "0.12.2"
         vectorDrawables.useSupportLibrary = true
         // GitHub repository whose releases the in-app updater installs from ("" turns updates off).
         val updateRepo = (project.findProperty("updateRepo") as String?) ?: "hazarduz/rommdroid"

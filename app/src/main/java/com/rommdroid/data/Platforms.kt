@@ -98,7 +98,7 @@ object Platforms {
         ),
         Platform(
             id = "gb", name = "Game Boy", shortName = "GB", maker = "Nintendo", year = 1989,
-            core = "gambatte", extensions = setOf("gb"),
+            core = "gambatte", extensions = setOf("gb", "dmg"),
             aliases = setOf("gb", "gameboy", "game-boy"),
             primary = 0xFFC4C2B6, secondary = 0xFFDAD8CC, accent = 0xFF8BAC0F,
             formFactor = FormFactor.HANDHELD_TALL, pad = PadStyle.GAMEBOY, media = MediaStyle.CART_GB, bits = "8-BIT",
@@ -136,7 +136,7 @@ object Platforms {
         ),
         Platform(
             id = "psx", name = "PlayStation", shortName = "PS1", maker = "Sony", year = 1994,
-            core = "pcsx_rearmed", extensions = setOf("pbp", "m3u"),
+            core = "pcsx_rearmed", extensions = setOf("pbp", "m3u", "cbn", "psexe"),
             aliases = setOf("ps", "psx", "ps1", "playstation", "sony-playstation", "playstation-1"),
             primary = 0xFFB8B8B8, secondary = 0xFFD6D6D6, accent = 0xFF3B5BA5,
             formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.PSX, media = MediaStyle.DISC, bits = "32-BIT",
@@ -290,7 +290,7 @@ object Platforms {
     val rommOnly: List<Platform> get() = extra
 
     /** Extensions shared by several disc systems; resolved through the folder name. */
-    val discExtensions = setOf("cue", "bin", "chd", "iso", "img", "ccd", "mdf", "ecm")
+    val discExtensions = setOf("cue", "bin", "chd", "iso", "img", "ccd", "mdf", "mds", "toc", "ecm")
 
     fun byId(id: String): Platform? = byId[id]
     fun byAlias(slug: String?): Platform? = slug?.lowercase()?.let { byAlias[it] }

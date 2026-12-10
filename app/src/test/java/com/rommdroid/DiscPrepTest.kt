@@ -58,6 +58,30 @@ class DiscPrepTest {
         assertTrue(text, text.contains("FILE \"Tekken (Track 2).bin\" BINARY"))
     }
 
+    @Test fun romMsStreamedZipUnpacksCompletely() = runBlocking {
+        // Stored entries whose sizes follow the data, the way RomM (nginx mod_zip) streams them.
+        val g = game(5, "Game (USA)").copy(sizeBytes = 2352L * 25)
+        val dir = fresh(g)
+        javaClass.classLoader!!.getResourceAsStream("streamed-stored.zip")!!.use { i -> File(dir, "Game (USA).zip").outputStream().use { i.copyTo(it) } }
+        val f = files.playableFile(g)
+        assertEquals("Game (USA).cue", f.name)
+        assertEquals(2352L * 20, File(dir, "Game (USA) (Track 1).bin").length())
+        assertEquals(2352L * 5, File(dir, "Game (USA) (Track 2).bin").length())
+        assertEquals((0 until 2352 * 20).map { (it * 7 % 251).toByte() }, File(dir, "Game (USA) (Track 1).bin").readBytes().toList())
+        assertEquals(false, files.looksDamaged(g))
+    }
+
+    @Test fun anEarlierBrokenUnpackIsSpotted() {
+        val g = game(6, "Castlevania (USA)").copy(sizeBytes = 600_000_000)
+        val dir = fresh(g)
+        File(dir, "Castlevania (USA) (Track 1).bin").writeBytes(ByteArray(0))
+        File(dir, "Castlevania (USA) (Track 1).cue").writeText("FILE \"Castlevania (USA) (Track 1).bin\" BINARY\n")
+        assertTrue(files.looksDamaged(g))
+        File(dir, "Castlevania (USA) (Track 1).bin").writeBytes(ByteArray(1000))
+        assertTrue(files.looksDamaged(g)) // far smaller than RomM says
+        assertEquals(false, files.looksDamaged(game(7, "x.gb")))
+    }
+
     @Test fun sevenZipGetsAClearMessage() = runBlocking {
         val g = game(4, "Game.7z")
         File(fresh(g), "Game.7z").writeBytes(ByteArray(100))

@@ -142,7 +142,8 @@ class AppViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val platform = game.platform ?: error("Unknown platform")
-                // 1. Fetch from RomM if needed
+                // 1. Fetch from RomM if needed (again, if an earlier copy was unpacked wrongly)
+                if (repo.files.looksDamaged(game)) repo.deleteDownload(game)
                 if (game.source == GameSource.ROMM && !repo.files.isDownloaded(game)) {
                     _launch.value = LaunchState.Working(game, "Downloading from RomM", 0f)
                     val job = launch {

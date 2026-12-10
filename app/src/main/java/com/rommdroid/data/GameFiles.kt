@@ -6,7 +6,7 @@ import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.zip.ZipInputStream
+import java.io.IOException
 
 /** Turns a library entry into a real file path that a libretro core can open. */
 class GameFiles(private val context: Context) {
@@ -165,21 +165,41 @@ class GameFiles(private val context: Context) {
         if (changed) cue.writeText(text)
     }
 
+    /**
+     * Unpacks using the zip's index (central directory) rather than reading it front to back:
+     * RomM streams multi-file games uncompressed with each file's size written after its data,
+     * which a front-to-back reader takes as "0 bytes" (an empty .bin and nothing after it).
+     */
     private fun unzip(zip: File, outDir: File) {
-        ZipInputStream(zip.inputStream().buffered()).use { zis ->
-            var e = zis.nextEntry
-            while (e != null) {
+        java.util.zip.ZipFile(zip).use { zf ->
+            for (e in zf.entries()) {
                 val f = File(outDir, e.name)
                 if (!f.canonicalPath.startsWith(outDir.canonicalPath)) throw SecurityException("Bad zip entry")
-                if (e.isDirectory) f.mkdirs() else { f.parentFile?.mkdirs(); f.outputStream().use { zis.copyTo(it) } }
-                e = zis.nextEntry
+                if (e.isDirectory) { f.mkdirs(); continue }
+                f.parentFile?.mkdirs()
+                zf.getInputStream(e).use { input -> f.outputStream().use { input.copyTo(it, 256 * 1024) } }
+                if (e.size >= 0 && f.length() != e.size) { f.delete(); throw IOException("${e.name} didn't unpack completely") }
             }
         }
     }
 
+    /**
+     * A RomM download that was unpacked wrongly by an older version (empty disc files) or is far
+     * smaller than RomM says the game is. Such a download is fetched again.
+     */
+    fun looksDamaged(game: Game): Boolean {
+        if (game.source != GameSource.ROMM) return false
+        val files = rommDir(game).walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.toList()
+        if (files.isEmpty()) return false
+        if (files.any { it.length() == 0L && it.extension.lowercase() in setOf("bin", "iso", "img", "chd", "pbp", "cue", "gdi", "cdi") }) return true
+        val archive = files.any { it.extension.equals("zip", true) || it.extension.equals("7z", true) }
+        return !archive && game.sizeBytes > 0 && files.sumOf { it.length() } < game.sizeBytes / 4
+    }
+
     private fun pickLaunchFile(dir: File, platform: Platform?): File? {
         val files = dir.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.toList()
-        val order = listOf("m3u", "cue", "ccd", "chd", "pbp", "iso")
+        // Same preference as ES-DE / RetroArch: playlist, then sheets that list the tracks, then single images.
+        val order = listOf("m3u", "cue", "ccd", "toc", "mds", "gdi", "chd", "pbp", "cbn", "cdi", "iso", "img")
         order.forEach { ext -> files.firstOrNull { it.extension.equals(ext, true) }?.let { return it } }
         platform?.extensions?.let { exts -> files.filter { it.extension.lowercase() in exts }.maxByOrNull { it.length() }?.let { return it } }
         return files.filter { !it.extension.equals("zip", true) }.maxByOrNull { it.length() }
