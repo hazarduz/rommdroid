@@ -65,6 +65,7 @@ import com.rommdroid.ui.theme.RomMDroidTheme
 import com.rommdroid.ui.theme.Retro
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import java.io.File
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -124,6 +125,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).registerDisplayListener(displayListener, null)
+        lifecycleScope.launch { vm.settingsState.collect { refreshCompanion() } }
         setContent {
             RomMDroidTheme {
               val ra by vm.raState.collectAsStateWithLifecycle()
@@ -146,6 +149,15 @@ class MainActivity : ComponentActivity() {
                 val backStack by nav.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route
                 val showNav = route in tabs.map { it.route }
+                // The second screen follows the page open here.
+                LaunchedEffect(backStack, lib) {
+                    val args = backStack?.arguments
+                    companionView.value = when (route) {
+                        "game/{key}" -> lib.find(Uri.decode(args?.getString("key") ?: ""))?.let { com.rommdroid.ui.CompanionView.OfGame(it) }
+                        "platform/{id}" -> Platforms.byId(args?.getString("id") ?: "")?.let { com.rommdroid.ui.CompanionView.OfPlatform(it) }
+                        else -> null
+                    } ?: com.rommdroid.ui.CompanionView.Home
+                }
 
                 LaunchedEffect(Unit) {
                     shoulder.collect { dir ->
@@ -288,6 +300,7 @@ class MainActivity : ComponentActivity() {
                                         onDelete = { vm.repo.deleteDownload(game) },
                                         listButtons = { com.rommdroid.ui.ListButtons(game, lists, { vm.lists.toggle(it, game) }) },
                                         bios = { game.platform?.let { BiosPickerFor(it, game, settings, lib) } },
+                                        companion = companionShown.value,
                                         achievements = {
                                             val flow = remember(game.key, ra.signedIn, ra.gameId(game)) { vm.ra.gameState(game) }
                                             com.rommdroid.ui.AchievementsSection(flow) { nav.goTab("settings") }
@@ -305,6 +318,75 @@ class MainActivity : ComponentActivity() {
               }
             }
         }
+    }
+
+    // ---------- Second screen (AYN Thor bottom screen, external display) ----------
+
+    private val companionView = androidx.compose.runtime.mutableStateOf<com.rommdroid.ui.CompanionView>(com.rommdroid.ui.CompanionView.Home)
+    private val companionShown = androidx.compose.runtime.mutableStateOf(false)
+    private var companion: com.rommdroid.ui.CompanionPresentation? = null
+    private var started = false
+    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = refreshCompanion()
+        override fun onDisplayRemoved(displayId: Int) = refreshCompanion()
+        override fun onDisplayChanged(displayId: Int) = refreshCompanion()
+    }
+
+    private fun refreshCompanion() {
+        val want = started && vm.settingsState.value.companionScreen
+        val display = if (want) com.rommdroid.game.Displays.others(this, @Suppress("DEPRECATION") windowManager.defaultDisplay.displayId).firstOrNull() else null
+        val current = companion
+        if (current != null && (display == null || current.display.displayId != display.displayId)) {
+            runCatching { current.dismiss() }
+            companion = null
+        }
+        if (display != null && companion == null) {
+            companion = com.rommdroid.ui.CompanionPresentation(this, display) { CompanionContent() }.also { p ->
+                runCatching { p.show() }.onFailure { companion = null }
+            }
+        }
+        companionShown.value = companion != null
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun CompanionContent() {
+        val lib by vm.library.collectAsStateWithLifecycle()
+        val settings by vm.settingsState.collectAsStateWithLifecycle()
+        val ra by vm.raState.collectAsStateWithLifecycle()
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.rommdroid.ui.components.LocalArtwork provides vm.repo.artwork,
+            com.rommdroid.ui.LocalRa provides ra,
+        ) {
+            com.rommdroid.ui.CompanionScreen(companionView.value, com.rommdroid.ui.CompanionData(
+                lib, settings,
+                firmwareFor = vm.repo::firmwareFor, isInstalled = vm.repo::isInstalled,
+                runsIn = { p ->
+                    if (settings.useBuiltIn(p)) "RomMDroid (${p.core} core)"
+                    else com.rommdroid.game.ExternalEmulators.describe(this@MainActivity, p)
+                },
+                achievements = { game ->
+                    val flow = remember(game.key, ra.signedIn, ra.gameId(game)) { vm.ra.gameState(game) }
+                    com.rommdroid.ui.AchievementsSection(flow) {}
+                },
+            ))
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        started = true
+        refreshCompanion()
+    }
+
+    override fun onStop() {
+        started = false
+        refreshCompanion()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).unregisterDisplayListener(displayListener)
+        super.onDestroy()
     }
 
     override fun onResume() {

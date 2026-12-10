@@ -37,6 +37,8 @@ data class SettingsState(
     val dsDualScreen: Boolean = true,
     /** Nintendo DS: swap which display shows which screen. */
     val dsSwapScreens: Boolean = false,
+    /** Show game / system info on the second screen while browsing. */
+    val companionScreen: Boolean = true,
     /** Home screen: section order (HomeSection names) and hidden sections. */
     val homeOrder: List<String> = emptyList(),
     val homeHidden: Set<String> = emptySet(),
@@ -96,6 +98,7 @@ class Settings(context: Context) {
         playOnSecondScreen = prefs.getBoolean("play_on_second", false),
         dsDualScreen = prefs.getBoolean("ds_dual", true),
         dsSwapScreens = prefs.getBoolean("ds_swap", false),
+        companionScreen = prefs.getBoolean("companion_screen", true),
         homeOrder = prefs.getString("home_order", "")!!.split(',').filter { it.isNotBlank() },
         homeHidden = prefs.getStringSet("home_hidden", emptySet())!!.toSet(),
         homeCollapsed = prefs.getStringSet("home_collapsed", emptySet())!!.toSet(),
@@ -131,6 +134,7 @@ class Settings(context: Context) {
             .putBoolean("play_on_second", s.playOnSecondScreen)
             .putBoolean("ds_dual", s.dsDualScreen)
             .putBoolean("ds_swap", s.dsSwapScreens)
+            .putBoolean("companion_screen", s.companionScreen)
             .putString("home_order", s.homeOrder.joinToString(","))
             .putStringSet("home_hidden", s.homeHidden)
             .putStringSet("home_collapsed", s.homeCollapsed)

@@ -37,6 +37,12 @@ fun ScreensSettings(settings: SettingsState, second: Displays.Info?, onUpdate: (
             second?.let { "Second screen: ${it.name} · ${it.width}×${it.height}" } ?: "No second screen detected",
             if (second != null) Retro.Mint else Retro.InkDim,
         )
+        Spacer(Modifier.height(8.dp))
+        Toggle("Game info on the second screen", settings.companionScreen, enabled = second != null) { v -> onUpdate { it.copy(companionScreen = v) } }
+        Text(
+            "While you browse, the other screen shows the selected game's screenshots, achievements and details, or the system's info and BIOS.",
+            style = MaterialTheme.typography.bodySmall, color = Retro.InkDim,
+        )
         Spacer(Modifier.height(12.dp))
         Text("PLAY GAMES ON", fontFamily = LabelFont, fontSize = 11.sp, color = Retro.InkDim, modifier = Modifier.padding(bottom = 6.dp))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

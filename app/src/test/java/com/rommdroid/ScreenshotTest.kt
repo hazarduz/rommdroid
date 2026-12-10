@@ -277,6 +277,36 @@ class ScreenshotTest {
     @Test fun detailPsx() = shot("05_game_detail_ps1") {
         Box(Modifier.fillMaxSize().retroBackdrop()) { GameDetailScreen(games.first { it.title == "Midnight Circuit" }, lib, settings, {}, {}, {}, {}, {}) }
     }
+    @Config(qualifiers = "w768dp-h432dp-land-xxhdpi")
+    @Test fun detailLandscape() = shot("06b_game_detail_landscape") {
+        val game = games.first { it.title == "Midnight Circuit" }
+        Box(Modifier.fillMaxSize().retroBackdrop()) {
+            GameDetailScreen(game, lib, settings, {}, {}, {}, {}, {}, listButtons = { com.rommdroid.ui.ListButtons(game, sampleLists, {}) })
+        }
+    }
+    @Config(qualifiers = "w768dp-h432dp-land-xxhdpi")
+    @Test fun detailLandscapeCompanion() = shot("06c_game_detail_landscape_companion") {
+        val game = games.first { it.title == "Midnight Circuit" }
+        Box(Modifier.fillMaxSize().retroBackdrop()) {
+            GameDetailScreen(game, lib, settings, {}, {}, {}, {}, {}, listButtons = { com.rommdroid.ui.ListButtons(game, sampleLists, {}) }, companion = true)
+        }
+    }
+    // The AYN Thor's bottom screen while browsing.
+    @Config(qualifiers = "w620dp-h540dp-land-xhdpi")
+    @Test fun companionGame() = shot("06d_companion_game") {
+        val game = games.first { it.title == "Midnight Circuit" }
+        com.rommdroid.ui.CompanionScreen(com.rommdroid.ui.CompanionView.OfGame(game), com.rommdroid.ui.CompanionData(lib, settings))
+    }
+    @Config(qualifiers = "w620dp-h540dp-land-xhdpi")
+    @Test fun companionPlatform() = shot("06e_companion_platform") {
+        val fw = listOf(com.rommdroid.data.RommFirmware(1, 1, "scph5501.bin", 524288, null, true), com.rommdroid.data.RommFirmware(2, 1, "scph1001.bin", 524288, null, true))
+        com.rommdroid.ui.CompanionScreen(com.rommdroid.ui.CompanionView.OfPlatform(Platforms.byId("psx")!!),
+            com.rommdroid.ui.CompanionData(lib, settings.copy(biosChoices = mapOf("p:psx" to "scph5501.bin")), firmwareFor = { fw }, isInstalled = { it.id == 1 }))
+    }
+    @Config(qualifiers = "w620dp-h540dp-land-xhdpi")
+    @Test fun companionHome() = shot("06f_companion_home") {
+        com.rommdroid.ui.CompanionScreen(com.rommdroid.ui.CompanionView.Home, com.rommdroid.ui.CompanionData(lib.copy(downloads = mapOf(lib.romm.first().key to 0.42f)), settings))
+    }
     @Test fun detailNds() = shot("06_game_detail_ds") {
         Box(Modifier.fillMaxSize().retroBackdrop()) { GameDetailScreen(games.first { it.title == "Twin Screen Golf" }, lib, settings, {}, {}, {}, {}, {}) }
     }

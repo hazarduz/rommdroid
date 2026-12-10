@@ -81,6 +81,8 @@ Systems in the lower part of the table open in their own emulator app, started t
 
 Zipped single games are extracted automatically. BIOS files can be imported in **Settings → BIOS files**, or downloaded straight from your RomM server (upload them in RomM under a system's Firmware). With "Download a system's BIOS automatically before playing" on, RomMDroid fetches any missing BIOS when you start a game. "Save to Downloads" copies them to `Download/RomMDroid/BIOS` for RetroArch and other emulator apps. To use a particular BIOS, open the system's page (PlayStation, Mega-CD, GBA, GB/GBC, Lynx) or a single game's page and pick one under **BIOS**; a game's pick overrides its system's.
 
+**Dual screens (AYN Thor and similar):** while you browse, the second screen shows the selected game's screenshots, achievements and details, or the selected system's info and BIOS files. Switch it off in Settings → Screens.
+
 ## Building
 
 ```bash
