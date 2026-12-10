@@ -75,13 +75,18 @@ class RommClient(private val http: OkHttpClient) {
         return arr.mapNotNull { it.obj }.map { o ->
             val slug = o.str("slug") ?: ""
             val fsSlug = o.str("fs_slug") ?: slug
+            val name = o.str("display_name") ?: o.str("custom_name") ?: o.str("name") ?: slug
             RommPlatform(
                 id = o.int("id") ?: 0,
                 slug = slug,
                 fsSlug = fsSlug,
-                name = o.str("display_name") ?: o.str("custom_name") ?: o.str("name") ?: slug,
+                name = name,
                 romCount = o.int("rom_count") ?: 0,
-                platform = Platforms.byAlias(slug) ?: Platforms.byAlias(fsSlug),
+                // Known system, or a new one built from RomM's description so nothing is left out.
+                platform = Platforms.byAlias(slug) ?: Platforms.byAlias(fsSlug) ?: RommPlatforms.create(
+                    slug, fsSlug, name, o.str("family_name") ?: o.str("company"), o.int("first_release_year"),
+                    o.str("category"), o.int("generation"),
+                ),
             )
         }.filter { it.romCount > 0 }
     }

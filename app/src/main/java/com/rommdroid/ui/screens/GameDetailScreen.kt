@@ -191,7 +191,7 @@ fun GameDetailScreen(
                     DetailRow("Runs in", when {
                         settings.useRetroArch && onPlayRetroArch != null -> "RetroArch (${p.core} core)"
                         builtIn -> "RomMDroid (${p.core} core)"
-                        else -> "External emulator app"
+                        else -> com.rommdroid.game.ExternalEmulators.describe(androidx.compose.ui.platform.LocalContext.current, p)
                     })
                     p.coreNote?.let { DetailRow("Note", it) }
                 }

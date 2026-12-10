@@ -24,7 +24,7 @@ fun PlatformArt(platform: Platform, modifier: Modifier = Modifier) {
             FormFactor.HANDHELD_WIDE -> handheldWide(body, accent, dark)
             FormFactor.DUAL_SCREEN -> dualScreen(body, accent, dark)
             FormFactor.CONSOLE -> console(body, accent, dark)
-            FormFactor.DISC_CONSOLE -> discConsole(body, accent, dark)
+            FormFactor.DISC_CONSOLE -> discConsole(body, accent, dark, sony = platform.maker.equals("Sony", true))
         }
     }
 }
@@ -129,7 +129,7 @@ private fun DrawScope.console(body: Color, accent: Color, dark: Color) {
     drawRoundRect(dark.copy(alpha = 0.6f), o + Offset(s.width * 0.6f, s.height * 0.74f), Size(s.width * 0.2f, s.height * 0.12f), CornerRadius(6f))
 }
 
-private fun DrawScope.discConsole(body: Color, accent: Color, dark: Color) {
+private fun DrawScope.discConsole(body: Color, accent: Color, dark: Color, sony: Boolean) {
     val (o, s) = fit(1.55f)
     val r = s.height * 0.08f
     drawRoundRect(Color.Black.copy(alpha = 0.35f), o + Offset(s.height * 0.05f, s.height * 0.05f), s, CornerRadius(r))
@@ -145,6 +145,11 @@ private fun DrawScope.discConsole(body: Color, accent: Color, dark: Color) {
     drawRoundRect(dark.copy(alpha = 0.5f), o + Offset(s.width * 0.08f, s.height * 0.8f), Size(s.width * 0.14f, s.height * 0.08f), CornerRadius(6f))
     drawRoundRect(dark.copy(alpha = 0.5f), o + Offset(s.width * 0.78f, s.height * 0.8f), Size(s.width * 0.14f, s.height * 0.08f), CornerRadius(6f))
     // four-colour flourish (original abstract shapes, not a logo)
-    val cols = listOf(Color(0xFFE53935), Color(0xFFFFB300), Color(0xFF43A047), Color(0xFF1E88E5))
-    cols.forEachIndexed { i, col -> drawRect(col, o + Offset(s.width * (0.4f + i * 0.055f), s.height * 0.84f), Size(s.width * 0.04f, s.height * 0.04f)) }
+    if (sony) {
+        val cols = listOf(Color(0xFFE53935), Color(0xFFFFB300), Color(0xFF43A047), Color(0xFF1E88E5))
+        cols.forEachIndexed { i, col -> drawRect(col, o + Offset(s.width * (0.4f + i * 0.055f), s.height * 0.84f), Size(s.width * 0.04f, s.height * 0.04f)) }
+    } else {
+        // A single power light in the console's own colour.
+        drawCircle(accent, s.height * 0.035f, o + Offset(s.width * 0.5f, s.height * 0.86f))
+    }
 }

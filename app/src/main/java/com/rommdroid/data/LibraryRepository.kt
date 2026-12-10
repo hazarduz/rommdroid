@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -76,6 +77,10 @@ class LibraryRepository(
 
     init {
         scope.launch {
+            // Systems that only RomM knows about, so cached games for them still show offline.
+            runCatching {
+                Platforms.register(json.decodeFromString(ListSerializer(Platform.serializer()), File(cacheDir, "platforms.json").readText()))
+            }
             val local = readList("local.json")
             val rommGames = readList("romm.json")
             val recents = runCatching {
@@ -152,9 +157,16 @@ class LibraryRepository(
         try {
             val version = romm.check(cfg)
             val platforms = romm.platforms(cfg)
+            val added = platforms.mapNotNull { it.platform?.takeIf { p -> p.fromRomm } }
+            Platforms.register(added)
+            runCatching { File(cacheDir, "platforms.json").writeText(json.encodeToString(ListSerializer(Platform.serializer()), added)) }
             _state.update { it.copy(connection = ConnectionState.Connected(version, cfg.user), rommPlatforms = platforms) }
             val games = withContext(Dispatchers.IO) {
-                platforms.filter { it.platform != null }.map { p -> async { runCatching { romm.roms(cfg, p) }.getOrDefault(emptyList()) } }.awaitAll().flatten()
+                // Every system RomM has, four at a time to go easy on the server.
+                val gate = kotlinx.coroutines.sync.Semaphore(4)
+                platforms.filter { it.platform != null }.map { p ->
+                    async { gate.withPermit { runCatching { romm.roms(cfg, p) }.getOrDefault(emptyList()) } }
+                }.awaitAll().flatten()
             }
             val recent = runCatching { romm.recent(cfg, 20, platforms) }.getOrDefault(emptyList())
             writeList("romm.json", games)

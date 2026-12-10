@@ -173,7 +173,7 @@ private fun PlatformBanner(p: Platform, count: Int, settings: SettingsState, cor
             Text(p.name.uppercase(), fontFamily = PixelFont, fontSize = 14.sp, lineHeight = 20.sp, color = Color.White,
                 modifier = Modifier.background(Color.Black.copy(alpha = 0.3f)).padding(4.dp))
             Spacer(Modifier.height(6.dp))
-            Text("${p.maker} · ${p.year} · $count games", fontFamily = LabelFont, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
+            Text(listOfNotNull(p.maker.takeIf { it.isNotBlank() }, p.year.takeIf { it > 0 }?.toString(), "$count games").joinToString(" · "), fontFamily = LabelFont, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PixelChip(p.bits, Color.White)

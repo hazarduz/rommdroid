@@ -254,6 +254,10 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun systemsAll() = shot("38_systems_all") {
+        val extra = listOf(g("Sunshine Valley", "gc"), g("Shadow Circuit", "ps2"), g("Mountain Pass", "ps3"), g("Pocket Racer", "psp"), g("Neon Drift", "dc"))
+        Phone("systems") { SystemsScreen(lib.copy(romm = lib.romm + extra)) {} }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

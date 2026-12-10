@@ -9,6 +9,7 @@ enum class PadStyle { SMS, MEGADRIVE, NES, SNES, GAMEBOY, GBA, NDS, N3DS, PSX, N
 /** Cartridge-ish shape used for generated box art when a game has no cover. */
 enum class MediaStyle { CART_GB, CART_GBA, CART_SMS, CART_MD, CART_NES, CARD_DS, DISC }
 
+@kotlinx.serialization.Serializable
 data class Platform(
     val id: String,
     val name: String,
@@ -31,10 +32,12 @@ data class Platform(
     val coreNote: String? = null,
     /** Default: run inside RomMDroid (true) or hand off to another emulator app (false). */
     val builtInByDefault: Boolean = core != null,
+    /** Added at run time for a system RomM has that RomMDroid has no built-in entry for. */
+    val fromRomm: Boolean = false,
 )
 
 object Platforms {
-    val all: List<Platform> = listOf(
+    private val builtIn: List<Platform> = listOf(
         Platform(
             id = "sms", name = "Master System", shortName = "SMS", maker = "Sega", year = 1986,
             core = "genesis_plus_gx", extensions = setOf("sms"),
@@ -174,15 +177,117 @@ object Platforms {
             primary = 0xFF3E2723, secondary = 0xFF5D4037, accent = 0xFFFF9800,
             formFactor = FormFactor.CONSOLE, pad = PadStyle.SMS, media = MediaStyle.CART_SMS, bits = "8-BIT",
         ),
+        // Systems played in a separate emulator app (no Android core for RomMDroid's engine).
+        Platform(
+            id = "gc", name = "GameCube", shortName = "GC", maker = "Nintendo", year = 2001,
+            core = null, extensions = setOf("gcm", "gcz", "rvz", "wia", "tgc", "dol"),
+            aliases = setOf("ngc", "gc", "gamecube", "nintendo-gamecube", "gcn"),
+            primary = 0xFF3F2F7A, secondary = 0xFF5A47A8, accent = 0xFFB8A9F0,
+            formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.GENERIC, media = MediaStyle.DISC, bits = "128-BIT",
+            coreNote = "Opens in Dolphin.",
+        ),
+        Platform(
+            id = "wii", name = "Wii", shortName = "WII", maker = "Nintendo", year = 2006,
+            core = null, extensions = setOf("wbfs", "wad"),
+            aliases = setOf("wii", "nintendo-wii"),
+            primary = 0xFFB9BEC6, secondary = 0xFFDDE1E6, accent = 0xFF34B4E4,
+            formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.GENERIC, media = MediaStyle.DISC, bits = "WII",
+            coreNote = "Opens in Dolphin.",
+        ),
+        Platform(
+            id = "wiiu", name = "Wii U", shortName = "WIIU", maker = "Nintendo", year = 2012,
+            core = null, extensions = setOf("wua", "wud", "wux", "rpx", "wuhb"),
+            aliases = setOf("wiiu", "wii-u", "nintendo-wii-u"),
+            primary = 0xFF1A1C22, secondary = 0xFF33363F, accent = 0xFF00A6D6,
+            formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.GENERIC, media = MediaStyle.DISC, bits = "HD",
+            coreNote = "Opens in Cemu.",
+        ),
+        Platform(
+            id = "switch", name = "Switch", shortName = "NSW", maker = "Nintendo", year = 2017,
+            core = null, extensions = setOf("nsp", "xci", "nro", "nca", "nso"),
+            aliases = setOf("switch", "nintendo-switch", "nsw"),
+            primary = 0xFF2B2B30, secondary = 0xFF45454D, accent = 0xFFE60012,
+            formFactor = FormFactor.HANDHELD_WIDE, pad = PadStyle.GENERIC, media = MediaStyle.CARD_DS, bits = "HYBRID",
+            coreNote = "Opens in a Switch emulator app (e.g. Kenji-NX or Eden).",
+        ),
+        Platform(
+            id = "ps2", name = "PlayStation 2", shortName = "PS2", maker = "Sony", year = 2000,
+            core = null, extensions = setOf(),
+            aliases = setOf("ps2", "playstation-2", "playstation2", "sony-playstation-2"),
+            primary = 0xFF15171C, secondary = 0xFF2A2E38, accent = 0xFF2F5BD3,
+            formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.PSX, media = MediaStyle.DISC, bits = "128-BIT",
+            coreNote = "Opens in NetherSX2 / AetherSX2.",
+        ),
+        Platform(
+            id = "ps3", name = "PlayStation 3", shortName = "PS3", maker = "Sony", year = 2006,
+            core = null, extensions = setOf("ps3"),
+            aliases = setOf("ps3", "playstation-3", "playstation3", "sony-playstation-3"),
+            primary = 0xFF0C0C0E, secondary = 0xFF24252B, accent = 0xFFC0C4CC,
+            formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.PSX, media = MediaStyle.DISC, bits = "HD",
+            coreNote = "Opens in aPS3e (ISO games).",
+        ),
+        Platform(
+            id = "psp", name = "PlayStation Portable", shortName = "PSP", maker = "Sony", year = 2004,
+            core = null, extensions = setOf("cso"),
+            aliases = setOf("psp", "playstation-portable", "sony-psp"),
+            primary = 0xFF17181C, secondary = 0xFF2C2E36, accent = 0xFF8A93A6,
+            formFactor = FormFactor.HANDHELD_WIDE, pad = PadStyle.PSX, media = MediaStyle.DISC, bits = "32-BIT",
+            coreNote = "Opens in PPSSPP.",
+        ),
+        Platform(
+            id = "psvita", name = "PS Vita", shortName = "VITA", maker = "Sony", year = 2011,
+            core = null, extensions = setOf("psvita", "vpk"),
+            aliases = setOf("psvita", "ps-vita", "vita", "playstation-vita"),
+            primary = 0xFF101318, secondary = 0xFF262B34, accent = 0xFF3B7BEA,
+            formFactor = FormFactor.HANDHELD_WIDE, pad = PadStyle.PSX, media = MediaStyle.CARD_DS, bits = "HD",
+            coreNote = "Opens in Vita3K.",
+        ),
+        Platform(
+            id = "dc", name = "Dreamcast", shortName = "DC", maker = "Sega", year = 1998,
+            core = null, extensions = setOf("cdi", "gdi"),
+            aliases = setOf("dc", "dreamcast", "sega-dreamcast"),
+            primary = 0xFFE6E6E8, secondary = 0xFFF7F7F8, accent = 0xFFE8561E,
+            formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.GENERIC, media = MediaStyle.DISC, bits = "128-BIT",
+            coreNote = "Opens in Flycast or Redream.",
+        ),
+        Platform(
+            id = "saturn", name = "Saturn", shortName = "SAT", maker = "Sega", year = 1994,
+            core = null, extensions = setOf(),
+            aliases = setOf("saturn", "sega-saturn", "segasaturn"),
+            primary = 0xFF1B1B20, secondary = 0xFF34343C, accent = 0xFF3E6FD8,
+            formFactor = FormFactor.DISC_CONSOLE, pad = PadStyle.MEGADRIVE, media = MediaStyle.DISC, bits = "32-BIT",
+            coreNote = "Opens in Yaba Sanshiro 2.",
+        ),
     )
 
-    private val byId = all.associateBy { it.id }
-    private val byAlias: Map<String, Platform> = buildMap {
-        all.forEach { p -> p.aliases.forEach { put(it.lowercase(), p) }; put(p.id, p) }
+    /** Systems added from RomM at run time (anything RomMDroid has no entry for). */
+    @Volatile private var extra: List<Platform> = emptyList()
+
+    /** Every system: the built-in ones, then any added from RomM. */
+    val all: List<Platform> get() = builtIn + extra
+
+    @Volatile private var byId: Map<String, Platform> = emptyMap()
+    @Volatile private var byAlias: Map<String, Platform> = emptyMap()
+    @Volatile private var byExt: Map<String, Platform> = emptyMap()
+
+    init { reindex() }
+
+    private fun reindex() {
+        val list = all
+        byId = list.associateBy { it.id }
+        byAlias = buildMap { list.forEach { p -> p.aliases.forEach { put(it.lowercase(), p) }; put(p.id, p) } }
+        byExt = buildMap { builtIn.forEach { p -> p.extensions.forEach { putIfAbsent(it, p) } } }
     }
-    private val byExt: Map<String, Platform> = buildMap {
-        all.forEach { p -> p.extensions.forEach { putIfAbsent(it, p) } }
+
+    /** Adds (or replaces) systems that came from RomM. */
+    @Synchronized
+    fun register(fromRomm: List<Platform>) {
+        val known = builtIn.map { it.id }.toSet()
+        extra = (extra.filter { e -> fromRomm.none { it.id == e.id } } + fromRomm.filter { it.id !in known }).sortedBy { it.name.lowercase() }
+        reindex()
     }
+
+    val rommOnly: List<Platform> get() = extra
 
     /** Extensions shared by several disc systems; resolved through the folder name. */
     val discExtensions = setOf("cue", "bin", "chd", "iso", "img", "ccd", "mdf", "ecm")

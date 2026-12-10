@@ -68,6 +68,16 @@ The tag must match `versionName` (the workflow refuses otherwise), and releases 
 | PlayStation | PCSX ReARMed | .cue .chd .pbp .m3u .iso |
 | NES / SNES / N64 | FCEUmm / Snes9x / Mupen64Plus-Next | .nes .sfc .smc .z64 .n64 |
 | PC Engine, Neo Geo Pocket, WonderSwan, Lynx, Atari 2600 | Mednafen / Handy / Stella | |
+| GameCube / Wii | Dolphin app | .rvz .gcz .iso .wbfs … |
+| PlayStation 2 | NetherSX2 app | .iso .chd … |
+| PlayStation 3 | aPS3e app | .iso |
+| PSP | PPSSPP app | .iso .cso |
+| Dreamcast | Flycast or Redream app | .chd .gdi .cdi |
+| Saturn | Yaba Sanshiro 2 app | .chd .cue |
+| Switch / Wii U | Kenji-NX / Cemu app | .nsp .xci / .wua .wux |
+| Anything else on your RomM server | the app you pick in "Open with" | |
+
+Systems in the lower part of the table open in their own emulator app, started the same way ES-DE starts it. Every system on your RomM server shows up, including ones RomMDroid has never heard of.
 
 Zipped single games are extracted automatically. BIOS files can be imported in **Settings → BIOS files**.
 

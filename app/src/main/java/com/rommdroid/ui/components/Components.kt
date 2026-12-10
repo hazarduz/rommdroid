@@ -308,7 +308,9 @@ fun PlatformCard(platform: Platform, count: Int, modifier: Modifier = Modifier, 
                 platform.name.uppercase(), fontFamily = PixelFont, fontSize = 9.sp, lineHeight = 13.sp, color = Color.White, maxLines = 2,
                 modifier = Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 4.dp, vertical = 2.dp),
             )
-            Text(platform.maker.uppercase() + " · " + platform.year, fontFamily = LabelFont, fontSize = 10.sp, color = Color.White.copy(alpha = 0.8f))
+            val meta = listOfNotNull(platform.maker.takeIf { it.isNotBlank() }?.uppercase(), platform.year.takeIf { it > 0 }?.toString()).joinToString(" · ")
+            if (meta.isNotEmpty()) Text(meta, fontFamily = LabelFont, fontSize = 10.sp, color = Color.White,
+                modifier = Modifier.padding(top = 2.dp).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 4.dp, vertical = 1.dp))
         }
     }
 }

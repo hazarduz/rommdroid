@@ -180,17 +180,14 @@ class AppViewModel : ViewModel() {
                         val f = repo.files.playableFile(game)
                         FileProvider.getUriForFile(activity, activity.packageName + ".files", f)
                     }
-                    val view = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "application/octet-stream")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    }
-                    repo.markPlayed(game)
-                    _launch.value = LaunchState.Idle
+                    // The system's own emulator app (Dolphin, NetherSX2, aPS3e…), else Android's "Open with".
                     try {
-                        activity.startActivity(Intent.createChooser(view, "Play ${game.title} with…"), gameScreenOptions())
+                        com.rommdroid.game.ExternalEmulators.launch(activity, platform, uri, gameScreenOptions())
                     } catch (e: ActivityNotFoundException) {
                         error("No emulator app is installed that can open this file.")
                     }
+                    repo.markPlayed(game)
+                    _launch.value = LaunchState.Idle
                 }
             } catch (e: Exception) {
                 _launch.value = LaunchState.Failed(game, e.message ?: e.javaClass.simpleName)
