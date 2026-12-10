@@ -102,5 +102,5 @@ keyPassword=...
 ## Credits
 
 - Emulation: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) and the libretro core authors.
-- Fonts: Press Start 2P and Silkscreen (SIL Open Font License, see `docs/FONT-LICENSE-OFL.txt`).
+- Fonts: Press Start 2P and Silkscreen (SIL Open Font License, see `docs/FONT-LICENSE-OFL.txt`); Nunito for controller lettering (SIL OFL, see `docs/FONT-LICENSE-NUNITO-OFL.txt`).
 - No games or BIOS files are included.

@@ -346,6 +346,7 @@ class ScreenshotTest {
     @Test fun gamePsxLandscape() = shot("15_ingame_ps1_landscape") { InGame(PadStyle.PSX, portrait = false) }
     @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
     @Test fun gameGbaLandscape() = shot("16_ingame_gba_landscape") { InGame(PadStyle.GBA, portrait = false) }
+    @Test fun gameNesPortrait() = shot("37_ingame_nes_portrait") { InGame(PadStyle.NES, portrait = true) }
     @Test fun game3dsPortrait() = shot("35_ingame_3ds_portrait") { InGame(PadStyle.N3DS, portrait = true, gameFraction = 0.62f) }
     @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
     @Test fun game3dsLandscape() = shot("36_ingame_3ds_landscape") { InGame(PadStyle.N3DS, portrait = false) }

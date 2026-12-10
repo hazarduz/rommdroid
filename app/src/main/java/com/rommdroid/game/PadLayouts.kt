@@ -56,8 +56,27 @@ sealed class PadElement {
     }
 }
 
+/**
+ * Lettering styles printed on real controllers. The originals are proprietary, so each maps to the
+ * closest freely licensed font: Nunito (rounded, like Nintendo's) is bundled; the rest are Android's Roboto.
+ */
+enum class LabelFont {
+    /** Nintendo handhelds and the SNES: rounded heavy sans. */
+    NINTENDO_ROUNDED,
+    /** Game Boy SELECT / START: rounded bold italic. */
+    NINTENDO_ROUNDED_ITALIC,
+    /** Sega Mega Drive / Master System: heavy italic sans. */
+    SEGA_ITALIC,
+    /** NES, N64 and others: bold Helvetica-style sans. */
+    BOLD_SANS,
+    /** PlayStation: clean medium-weight sans. */
+    MEDIUM_SANS,
+}
+
 /** Colours of a controller style: D-pad, circle pad, pill buttons and face-button labels. */
 data class PadTheme(
+    val faceFont: LabelFont = LabelFont.BOLD_SANS,
+    val pillFont: LabelFont = LabelFont.BOLD_SANS,
     val dpad: Int = 0xCC22232B.toInt(),
     val dpadInk: Int = 0xAAFFFFFF.toInt(),
     val stickKnob: Int = 0xDD2B2D36.toInt(),
@@ -70,15 +89,19 @@ data class PadTheme(
 object PadLayouts {
     /** Nintendo DS Lite / 3DS XL: white buttons with grey lettering, grey circle pad. */
     val HANDHELD_WHITE = PadTheme(
+        faceFont = LabelFont.NINTENDO_ROUNDED, pillFont = LabelFont.NINTENDO_ROUNDED,
         dpad = 0xF0EDEDF1.toInt(), dpadInk = 0xFF8A8D96.toInt(), stickKnob = 0xF0B9BBC2.toInt(),
         pill = 0xFFE4E4E9.toInt(), pillInk = 0xFF5F626B.toInt(), faceInk = 0xFF7D808A.toInt(), outline = 0x66000000,
     )
     /** PlayStation: dark buttons, light-grey Start/Select. */
-    val PLAYSTATION = PadTheme(pill = 0xFF2B2D36.toInt(), pillInk = 0xFFD8D8DE.toInt())
+    val PLAYSTATION = PadTheme(faceFont = LabelFont.MEDIUM_SANS, pillFont = LabelFont.MEDIUM_SANS, pill = 0xFF2B2D36.toInt(), pillInk = 0xFFD8D8DE.toInt())
 
     fun theme(style: PadStyle): PadTheme = when (style) {
         PadStyle.NDS, PadStyle.N3DS -> HANDHELD_WHITE
         PadStyle.PSX -> PLAYSTATION
+        PadStyle.GAMEBOY -> PadTheme(faceFont = LabelFont.NINTENDO_ROUNDED, pillFont = LabelFont.NINTENDO_ROUNDED_ITALIC)
+        PadStyle.GBA, PadStyle.SNES -> PadTheme(faceFont = LabelFont.NINTENDO_ROUNDED, pillFont = LabelFont.NINTENDO_ROUNDED)
+        PadStyle.MEGADRIVE, PadStyle.SMS -> PadTheme(faceFont = LabelFont.SEGA_ITALIC, pillFont = LabelFont.SEGA_ITALIC)
         else -> PadTheme()
     }
 

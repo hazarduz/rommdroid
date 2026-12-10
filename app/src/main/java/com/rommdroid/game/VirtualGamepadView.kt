@@ -54,7 +54,18 @@ class VirtualGamepadView(context: Context) : View(context) {
     }
 
     private val density = resources.displayMetrics.density
-    private val pixelFont: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.press_start_2p) }.getOrNull()
+    private val fonts = HashMap<LabelFont, Typeface>()
+
+    /** The typeface closest to the lettering printed on the real controller. */
+    private fun font(f: LabelFont): Typeface = fonts.getOrPut(f) {
+        when (f) {
+            LabelFont.NINTENDO_ROUNDED -> runCatching { ResourcesCompat.getFont(context, R.font.nunito_extrabold) }.getOrNull()
+            LabelFont.NINTENDO_ROUNDED_ITALIC -> runCatching { ResourcesCompat.getFont(context, R.font.nunito_extrabold_italic) }.getOrNull()
+            LabelFont.SEGA_ITALIC -> Typeface.create("sans-serif-black", Typeface.ITALIC)
+            LabelFont.BOLD_SANS -> Typeface.create("sans-serif", Typeface.BOLD)
+            LabelFont.MEDIUM_SANS -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        } ?: Typeface.DEFAULT_BOLD
+    }
 
     private data class Placed(val el: PadElement, val cx: Float, val cy: Float, val r: Float, val rect: RectF?)
     private var placed: List<Placed> = emptyList()
@@ -194,7 +205,7 @@ class VirtualGamepadView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val sw = 2f * density
         stroke.strokeWidth = sw
-        text.typeface = pixelFont
+        text.typeface = Typeface.DEFAULT_BOLD
         placed.forEach { p ->
             when (val el = p.el) {
                 is PadElement.DPad -> drawDpad(canvas, p)
@@ -269,7 +280,11 @@ class VirtualGamepadView(context: Context) : View(context) {
         val g = p.r * 0.42f
         stroke.strokeWidth = 3f * density
         when (el.glyph) {
-            Glyph.TEXT -> { text.color = ink; text.textSize = p.r * 0.62f; drawCentered(c, el.label, p.cx, cy); text.color = Color.WHITE }
+            Glyph.TEXT -> {
+                text.typeface = font(theme.faceFont); text.color = ink; text.textSize = p.r * 0.72f
+                drawCentered(c, el.label, p.cx, cy)
+                text.typeface = Typeface.DEFAULT_BOLD; text.color = Color.WHITE
+            }
             // PlayStation symbols in their own colours; the triangle is centred by its middle, not its tip.
             Glyph.TRIANGLE -> { stroke.color = if (down) ink else PadLayouts.PS_TRIANGLE; val t = g * 0.9f; c.drawPath(Path().apply { moveTo(p.cx, cy - t); lineTo(p.cx + t * 1.05f, cy + t * 0.75f); lineTo(p.cx - t * 1.05f, cy + t * 0.75f); close(); offset(0f, t * 0.12f) }, stroke) }
             Glyph.CIRCLE -> { stroke.color = if (down) ink else PadLayouts.PS_CIRCLE; c.drawCircle(p.cx, cy, g * 0.82f, stroke) }
@@ -289,11 +304,12 @@ class VirtualGamepadView(context: Context) : View(context) {
         c.drawRoundRect(r, rad, rad, fill)
         stroke.color = theme.outline; c.drawRoundRect(r, rad, rad, stroke)
         // Small enough to sit comfortably inside the pill, whatever the label's length.
-        text.textSize = min(r.height() * 0.36f, 10f * density * scale)
+        text.typeface = font(theme.pillFont)
+        text.textSize = min(r.height() * 0.42f, (if (r.height() >= 34f * density * scale) 13f else 11f) * density * scale)
         while (text.textSize > 6f * density && text.measureText(el.label) > r.width() * 0.72f) text.textSize *= 0.92f
         text.color = if (down) 0xFF0B0C12.toInt() else theme.pillInk
         drawCentered(c, el.label, r.centerX(), r.centerY())
-        text.color = Color.WHITE
+        text.typeface = Typeface.DEFAULT_BOLD; text.color = Color.WHITE
     }
 
     @Suppress("unused") private fun near(a: Float, b: Float) = abs(a - b) < 0.001f
