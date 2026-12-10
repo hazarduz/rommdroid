@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
@@ -188,7 +189,13 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
         lifecycleScope.launch {
             retroView.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
             val auto = files.stateFile(game, 0)
-            if (settings.autoSaveState && auto.exists()) {
+            val handoff = intent.getStringExtra(EXTRA_HANDOFF)?.let(::File)
+            if (handoff != null && handoff.exists()) {
+                // Just moved from the other screen: carry on from that exact moment.
+                runCatching { retroView.unserializeState(handoff.readBytes()) }
+                handoff.delete()
+                showToast("Moved to this screen")
+            } else if (settings.autoSaveState && auto.exists()) {
                 runCatching { retroView.unserializeState(auto.readBytes()) }
                 showToast("Resumed where you left off")
             }
@@ -198,6 +205,7 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
             override fun handleOnBackPressed() { if (menuOpen) closeMenu() else openMenu() }
         })
 
+        GameSession.active.value = true
         setContent { RomMDroidTheme { GameScreen() } }
         // Open the second-screen window once this one is attached.
         dual?.presentation?.let { p -> window.decorView.post { runCatching { p.show() }.onFailure { showToast("Couldn't use the second screen") } } }
@@ -364,6 +372,10 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
                 MenuItem(Icons.Filled.Gamepad, if (overlay.mode.value == OverlayController.Mode.MANUAL_HIDDEN) "Show touch controls" else "Hide touch controls") {
                     overlay.toggleManual(); closeMenu()
                 }
+                if (Displays.others(this@GameActivity, currentDisplayId()).isNotEmpty()) {
+                    MenuItem(Icons.Filled.SwapVert, if (wantsDual()) "Swap the two screens" else "Move to the other screen",
+                        sub = if (wantsDual()) null else "The screen it leaves goes black") { moveToOtherScreen() }
+                }
                 MenuItem(Icons.Filled.RestartAlt, "Restart game") { retroView.reset(); closeMenu() }
                 MenuItem(Icons.AutoMirrored.Filled.ExitToApp, "Quit to launcher") { persist(); finish() }
             }
@@ -441,6 +453,49 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
     }
 
     private fun pauseEmulation() = runCatching { retroView.onPause(); LibretroDroid.pause() }
+
+    // ---------- Moving between screens ----------
+
+    private var moveTo: Intent? = null
+    private var black: BlackScreen? = null
+
+    /**
+     * Restarts the game on the other display from this exact moment (a hand-off save state), and
+     * blacks out the screen it leaves. The game screen is a single instance, so the new one is only
+     * started once this one has gone (see onDestroy).
+     */
+    private fun moveToOtherScreen() {
+        val other = Displays.others(this, currentDisplayId()).firstOrNull() ?: return showToast("No other screen found")
+        pauseEmulation()
+        val handoff = File(cacheDir, "handoff.state")
+        val ok = runCatching { retroView.serializeState().also { require(it.isNotEmpty()) }.let { handoff.writeBytes(it) } }.isSuccess
+        persist()
+        moveTo = Intent(intent).setClass(applicationContext, GameActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(EXTRA_TARGET_DISPLAY, other.displayId)
+            .putExtra(EXTRA_BLACK_OTHER, true)
+            .apply { if (ok) putExtra(EXTRA_HANDOFF, handoff.absolutePath) else removeExtra(EXTRA_HANDOFF) }
+        finish()
+    }
+
+    /** After a move, black out the screen the game left (not for DS/3DS, which use both). */
+    private fun showBlackIfMoved() {
+        if (!intent.getBooleanExtra(EXTRA_BLACK_OTHER, false) || dual != null || black != null) return
+        val other = Displays.others(this, currentDisplayId()).firstOrNull() ?: return
+        black = BlackScreen(this, other).also { b -> runCatching { b.show() }.onFailure { black = null } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        window.decorView.post { showBlackIfMoved() }
+    }
+
+    override fun onStop() {
+        // Don't leave the other screen black while the game is in the background.
+        black?.let { runCatching { it.dismiss() } }
+        black = null
+        super.onStop()
+    }
 
     // ---------- Saves ----------
 
@@ -606,7 +661,15 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
     override fun onDestroy() {
         dual?.presentation?.let { runCatching { it.dismiss() } }
         overlay.dispose()
+        black?.let { runCatching { it.dismiss() } }
         super.onDestroy()
+        val next = moveTo
+        if (next != null) {
+            // Keep the BIOS launch folder: the moved game still uses it.
+            applicationContext.startActivity(next, Displays.launchOptions(next.getIntExtra(EXTRA_TARGET_DISPLAY, -1)))
+            return
+        }
+        GameSession.active.value = false
         // Put anything the core saved in a picked-BIOS launch folder back into the real one.
         if (isFinishing && intent.hasExtra(EXTRA_SYSTEM)) runCatching { com.rommdroid.data.BiosChoice.restore(files.runSystemDir, files.systemDir) }
     }
@@ -616,6 +679,9 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
         private const val EXTRA_ROM = "rom"
         private const val EXTRA_CORE = "core"
         private const val EXTRA_SYSTEM = "system"
+        private const val EXTRA_HANDOFF = "handoff_state"
+        private const val EXTRA_BLACK_OTHER = "black_other"
+        private const val EXTRA_TARGET_DISPLAY = "target_display"
 
         fun intent(ctx: Context, game: Game, romPath: String, corePath: String, systemDir: String? = null) = Intent(ctx, GameActivity::class.java)
             .putExtra(EXTRA_GAME, Json.encodeToString(Game.serializer(), game))

@@ -127,6 +127,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         (getSystemService(DISPLAY_SERVICE) as android.hardware.display.DisplayManager).registerDisplayListener(displayListener, null)
         lifecycleScope.launch { vm.settingsState.collect { refreshCompanion() } }
+        // A game (possibly moved onto the other screen) has that screen; give it back afterwards.
+        lifecycleScope.launch { com.rommdroid.game.GameSession.active.collect { refreshCompanion() } }
         setContent {
             RomMDroidTheme {
               val ra by vm.raState.collectAsStateWithLifecycle()
@@ -333,7 +335,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshCompanion() {
-        val want = started && vm.settingsState.value.companionScreen
+        val want = started && vm.settingsState.value.companionScreen && !com.rommdroid.game.GameSession.active.value
         val display = if (want) com.rommdroid.game.Displays.others(this, @Suppress("DEPRECATION") windowManager.defaultDisplay.displayId).firstOrNull() else null
         val current = companion
         if (current != null && (display == null || current.display.displayId != display.displayId)) {
