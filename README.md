@@ -34,7 +34,7 @@ Requires Android 7.0 or later. 64-bit ARM devices get the best core selection.
   - adjustable opacity, size and vibration.
 - **Physical controllers** – Bluetooth/USB pads work automatically, and the touch controls hide the moment you use one. Up to 4 players. **Select + Start** or the **Home/Mode** button opens the in-game menu. Face buttons map by position by default (switchable to "by label").
 - **In-game menu** – 3 save-state slots, automatic resume, fast-forward, screen filters (sharp, CRT scanlines, LCD, smooth), restart.
-- **External emulators** – any system can be switched to open games in another installed app (recommended for 3DS, e.g. Azahar).
+- **External emulators** – any system can be switched to open games in another installed app (e.g. Azahar for 3DS) in Settings → Emulators.
 - **Works with a D-pad** – everything is focusable for TV remotes and controllers; L1/R1 switch tabs. Appears in the Android TV launcher.
 
 ## Updates
