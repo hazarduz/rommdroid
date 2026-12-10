@@ -1,5 +1,8 @@
 package com.rommdroid.game
 
+import androidx.compose.foundation.layout.heightIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -115,6 +118,7 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
     private var toast by mutableStateOf<String?>(null)
     private var stateVersion by mutableStateOf(0)
     private var errorMessage by mutableStateOf<String?>(null)
+    private var errorLog by mutableStateOf<List<String>>(emptyList())
 
     private val ports = LinkedHashMap<Int, Int>()
     private val heldKeys = HashMap<Int, MutableSet<Int>>() // port -> pressed keycodes (for menu combo)
@@ -171,10 +175,14 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
             retroView.getGLRetroErrors().collect { code ->
                 errorMessage = when (code) {
                     GLRetroView.ERROR_LOAD_LIBRARY -> "The ${platform.core} core could not be loaded on this device."
-                    GLRetroView.ERROR_LOAD_GAME -> "The emulator could not open this game file. It may need a BIOS, or be a format this core does not support."
+                    GLRetroView.ERROR_LOAD_GAME -> File(romPath).let { f ->
+                        "The emulator could not open ${f.name} (${if (f.exists()) com.rommdroid.ui.screens.humanSize(f.length()) else "file missing"}). " +
+                            "It may be damaged, or a format the ${platform.core} core doesn't support."
+                    }
                     GLRetroView.ERROR_GL_NOT_COMPATIBLE -> "This device's graphics driver is not compatible with the ${platform.core} core."
                     else -> "The emulator stopped unexpectedly (error $code)."
                 }
+                errorLog = withContext(Dispatchers.IO) { coreLog() }
             }
         }
         lifecycleScope.launch {
@@ -385,6 +393,14 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
                 Text("GAME OVER", fontFamily = PixelFont, fontSize = 18.sp, color = Color(0xFFFF5C8A))
                 Spacer(Modifier.height(12.dp))
                 Text(msg, color = Color.White, fontSize = 14.sp)
+                if (errorLog.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text("WHAT THE EMULATOR SAID", fontFamily = PixelFont, fontSize = 9.sp, color = Color(0xFF9A93B8))
+                    Spacer(Modifier.height(6.dp))
+                    Text(errorLog.joinToString("\n"), color = Color(0xFFD6D2E8), fontSize = 11.sp, lineHeight = 14.sp,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).background(Color(0xFF15131F)).padding(8.dp).verticalScroll(rememberScrollState()))
+                }
                 Spacer(Modifier.height(20.dp))
                 Box(Modifier.retroClickable { finish() }.focusable().background(Color(0xFF8C6CFF)).padding(horizontal = 24.dp, vertical = 12.dp)) {
                     Text("BACK", fontFamily = PixelFont, fontSize = 11.sp, color = Color.White)
@@ -392,6 +408,17 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
             }
         }
     }
+
+    /** The core's last log lines from this app's own logcat, to show why a game didn't start. */
+    private fun coreLog(): List<String> = runCatching {
+        val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "400", "-v", "brief", "--pid=${android.os.Process.myPid()}"))
+        p.inputStream.bufferedReader().readLines()
+            .filter { it.contains("retro", true) || it.contains("pcsx", true) || it.contains("cdr", true) }
+            .filter { !it.contains("Choreographer") }
+            .map { it.substringAfter("): ", it).trim() }
+            .filter { it.isNotBlank() }
+            .takeLast(12)
+    }.getOrDefault(emptyList())
 
     private fun showToast(msg: String) {
         toast = msg

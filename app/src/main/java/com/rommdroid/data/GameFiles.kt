@@ -42,14 +42,18 @@ class GameFiles(private val context: Context) {
             GameSource.ROMM -> {
                 val dir = rommDir(game)
                 val files = dir.listFiles()?.filter { !it.name.endsWith(".part") }.orEmpty()
+                // RomM bundles multi-file games (bin + cue…) as a zip; spot it even if it wasn't named .zip.
+                val exts = game.platform?.extensions.orEmpty()
                 val zip = files.firstOrNull { it.extension.equals("zip", true) }
+                    ?: files.singleOrNull()?.takeIf { it.extension.lowercase() !in exts && isZip(it) }
                 if (zip != null) {
                     val stamp = dir.lastModified()
                     unzip(zip, dir)
                     zip.delete()
                     dir.setLastModified(stamp)
                 }
-                pickLaunchFile(dir, game.platform) ?: throw IllegalStateException("No playable file found in download")
+                val file = pickLaunchFile(dir, game.platform) ?: throw IllegalStateException("No playable file found in download")
+                prepareDisc(file, game.platform)
             }
             GameSource.LOCAL -> copyLocal(game)
         }
@@ -66,7 +70,7 @@ class GameFiles(private val context: Context) {
         if (ext == "zip") {
             val out = File(dir, "x").apply { mkdirs() }
             if (out.listFiles().isNullOrEmpty()) unzip(target, out)
-            return pickLaunchFile(out, game.platform) ?: throw IllegalStateException("Nothing playable inside the zip")
+            return prepareDisc(pickLaunchFile(out, game.platform) ?: throw IllegalStateException("Nothing playable inside the zip"), game.platform)
         }
         if (ext in setOf("cue", "m3u", "ccd", "gdi")) copySiblings(uri, target, dir)
         trimCache(keep = dir)
@@ -111,6 +115,54 @@ class GameFiles(private val context: Context) {
         val tmp = File(target.parentFile, target.name + ".part")
         context.contentResolver.openInputStream(uri)!!.use { input -> tmp.outputStream().use { input.copyTo(it, 256 * 1024) } }
         tmp.renameTo(target)
+    }
+
+    private fun isZip(f: File): Boolean = runCatching {
+        f.inputStream().use { val b = ByteArray(4); it.read(b) == 4 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte() && b[2] == 3.toByte() && b[3] == 4.toByte() }
+    }.getOrDefault(false)
+
+    /**
+     * Makes a disc image something the core can open: a lone .bin gets a cue sheet, and a cue sheet
+     * whose track names differ in upper/lower case from the files (fine on Windows, not on Android)
+     * is corrected. Archives the cores can't read get a clear message.
+     */
+    internal fun prepareDisc(file: File, platform: Platform?): File {
+        val ext = file.extension.lowercase()
+        val dir = file.parentFile ?: return file
+        if (ext in setOf("7z", "rar")) throw IllegalStateException("${file.name} is a .$ext archive, which the emulator can't open. Store the game unpacked (or as .zip / .chd) in RomM.")
+        if (ext == "ecm") throw IllegalStateException("${file.name} is ECM-compressed, which the emulator can't open. Convert it to .chd or .bin/.cue.")
+        if (ext == "bin" && platform?.id in setOf("psx", "segacd", "pce", "saturn")) {
+            val cues = dir.listFiles().orEmpty().filter { it.extension.equals("cue", true) }
+            if (cues.isEmpty()) {
+                val mode = when {
+                    file.length() % 2352 != 0L && file.length() % 2048 == 0L -> "MODE1/2048"
+                    platform?.id == "psx" -> "MODE2/2352"
+                    else -> "MODE1/2352"
+                }
+                val cue = File(dir, file.nameWithoutExtension + ".cue")
+                cue.writeText("FILE \"${file.name}\" BINARY\n  TRACK 01 $mode\n    INDEX 01 00:00:00\n")
+                return cue
+            }
+        }
+        if (ext == "cue") fixCue(file)
+        return file
+    }
+
+    private fun fixCue(cue: File) {
+        val dir = cue.parentFile ?: return
+        val present = dir.listFiles().orEmpty().filter { it.isFile }.map { it.name }
+        var text = runCatching { cue.readText() }.getOrNull() ?: return
+        val names = referencedNames(cue)
+        var changed = false
+        for (name in names) {
+            if (File(dir, name).exists()) continue
+            val match = present.firstOrNull { it.equals(name, true) }
+                ?: present.firstOrNull { it.equals(name.substringAfterLast('\\').substringAfterLast('/'), true) } // a path in the cue: use the file next to it
+                ?: present.filter { it.endsWith(".bin", true) }.singleOrNull()?.takeIf { names.size == 1 }
+                ?: continue
+            text = text.replace(name, match); changed = true
+        }
+        if (changed) cue.writeText(text)
     }
 
     private fun unzip(zip: File, outDir: File) {
