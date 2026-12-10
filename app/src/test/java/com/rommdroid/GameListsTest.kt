@@ -34,8 +34,6 @@ class GameListsTest {
 
     private fun g(n: String, platform: String = "gba") = Game(key = "romm:$n", title = n, platformId = platform, source = GameSource.ROMM, fileName = "$n.gba", rommId = n.length)
 
-    private fun waitForSave() { repeat(50) { if (File(app.filesDir, "library/lists.json").exists()) return; Thread.sleep(20) }; Thread.sleep(50) }
-
     @Test fun addRemoveToggleAndNoDuplicates() {
         val lists = GameLists(app)
         lists.add(GameList.FAVOURITES, listOf(g("Alpha"), g("Beta"), g("Alpha")))
@@ -51,7 +49,9 @@ class GameListsTest {
 
     @Test fun survivesARestart() {
         GameLists(app).apply { add(GameList.TO_PLAY, listOf(g("Gamma"))); add(GameList.FAVOURITES, listOf(g("Delta"))) }
-        waitForSave()
+        // Saves happen in the background, one after another: wait for the second one to land.
+        val file = File(app.filesDir, "library/lists.json")
+        repeat(200) { if (file.exists() && file.readText().let { "Gamma" in it && "Delta" in it }) return@repeat; Thread.sleep(10) }
         val again = GameLists(app)
         assertTrue(again.state.value.isToPlay("romm:Gamma"))
         assertTrue(again.state.value.isFavourite("romm:Delta"))

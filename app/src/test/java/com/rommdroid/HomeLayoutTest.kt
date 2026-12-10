@@ -69,4 +69,48 @@ class HomeLayoutTest {
         val stats = rule.onNodeWithText("GAMES").getBoundsInRoot().top
         assertTrue("Systems should come before the stats", systems < stats)
     }
+
+    @Test fun movingSkipsSectionsRemovedFromHome() {
+        // Visible order: CONTINUE, RETROACHIEVEMENTS (STATS removed). Moving RA up lands it above CONTINUE.
+        val s = SettingsState(homeHidden = setOf("STATS")).moveHomeSection(HomeSection.RETROACHIEVEMENTS, -1)
+        assertEquals(listOf(HomeSection.RETROACHIEVEMENTS, HomeSection.CONTINUE), s.homeLayout.take(2))
+        assertEquals(s, s.moveHomeSection(HomeSection.RETROACHIEVEMENTS, -1)) // already first: nothing to do
+    }
+
+    @Test fun collapsedSectionsAreRemembered() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        Settings(app).update { it.copy(homeCollapsed = setOf("SYSTEMS")) }
+        assertEquals(setOf(HomeSection.SYSTEMS), Settings(app).value.homeCollapsedSections)
+    }
+
+    private val lib = LibraryState(romm = listOf(com.rommdroid.data.Game("romm:1", "Pixel Quest", "gb", com.rommdroid.data.GameSource.ROMM, fileName = "p.gb", rommId = 1)))
+
+    @Test fun collapsedSectionShowsOnlyItsTitle() {
+        rule.setContent {
+            RomMDroidTheme {
+                HomeScreen(lib, {}, {}, {}, {}, {}, {}, layout = listOf(HomeSection.SYSTEMS) + (HomeSection.entries - HomeSection.SYSTEMS),
+                    hidden = setOf(HomeSection.CONTINUE, HomeSection.STATS), collapsed = setOf(HomeSection.SYSTEMS))
+            }
+        }
+        rule.onNodeWithText("SYSTEMS").assertExists()
+        rule.onNodeWithContentDescription("Expand Systems").assertExists()
+        rule.onAllNodesWithText("GAME BOY").assertCountEquals(0) // the console cards are folded away
+    }
+
+    @Test fun titleTapCollapsesAndMenuRemoves() {
+        val toggled = mutableListOf<HomeSection>()
+        val removed = mutableListOf<HomeSection>()
+        rule.setContent {
+            RomMDroidTheme {
+                HomeScreen(lib, {}, {}, {}, {}, {}, {}, layout = listOf(HomeSection.SYSTEMS) + (HomeSection.entries - HomeSection.SYSTEMS),
+                    hidden = setOf(HomeSection.CONTINUE, HomeSection.STATS),
+                    onToggleSection = { toggled += it }, onRemoveSection = { removed += it })
+            }
+        }
+        rule.onNodeWithContentDescription("Collapse Systems").performClick()
+        assertEquals(listOf(HomeSection.SYSTEMS), toggled)
+        rule.onNodeWithContentDescription("Systems options").performClick()
+        rule.onNodeWithText("Remove from Home").performClick()
+        assertEquals(listOf(HomeSection.SYSTEMS), removed)
+    }
 }

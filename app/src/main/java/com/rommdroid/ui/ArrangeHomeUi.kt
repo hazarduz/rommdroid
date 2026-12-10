@@ -21,6 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.ViewQuilt
 import androidx.compose.material3.Icon
@@ -39,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.rommdroid.data.HomeSection
 import com.rommdroid.data.SettingsState
 import com.rommdroid.ui.components.PixelButton
+import com.rommdroid.ui.components.retroClickable
 import com.rommdroid.ui.theme.LabelFont
 import com.rommdroid.ui.theme.PixelFont
 import com.rommdroid.ui.theme.Retro
@@ -77,7 +82,8 @@ fun ArrangeHomeScreen(settings: SettingsState, onUpdate: ((SettingsState) -> Set
                     Text("ARRANGE HOME", fontFamily = PixelFont, fontSize = 16.sp, color = Retro.Ink)
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Use the arrows to move a section up or down, and the switch to show or hide it. Changes apply straight away.",
+                Text("Use the arrows to move a section up or down, and the switch to show it on Home or remove it. " +
+                    "On Home itself, tap a section's title to collapse or expand it, or use its ⋮ menu. Changes apply straight away.",
                     style = MaterialTheme.typography.bodySmall, color = Retro.InkDim)
                 Spacer(Modifier.height(6.dp))
             }
@@ -101,7 +107,10 @@ fun ArrangeHomeScreen(settings: SettingsState, onUpdate: ((SettingsState) -> Set
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f).alpha(if (shown) 1f else 0.5f)) {
                     Text("${i + 1}. ${section.title}", style = MaterialTheme.typography.bodyMedium, color = Retro.Ink)
-                    Text(section.hint, fontFamily = LabelFont, fontSize = 11.sp, color = Retro.InkDim)
+                    Text(
+                        when { !shown -> "Removed from Home"; section.name in settings.homeCollapsed -> "Collapsed · ${section.hint}"; else -> section.hint },
+                        fontFamily = LabelFont, fontSize = 11.sp, color = if (!shown) Retro.Pink else Retro.InkDim,
+                    )
                 }
                 Switch(
                     checked = shown,
@@ -112,9 +121,55 @@ fun ArrangeHomeScreen(settings: SettingsState, onUpdate: ((SettingsState) -> Set
         }
         item {
             Spacer(Modifier.height(8.dp))
-            PixelButton("Reset to default", { onUpdate { it.copy(homeOrder = emptyList(), homeHidden = emptySet()) } },
+            PixelButton("Reset to default", { onUpdate { it.copy(homeOrder = emptyList(), homeHidden = emptySet(), homeCollapsed = emptySet()) } },
                 color = Retro.PanelHi, icon = Icons.Filled.Restore, height = 44.dp)
         }
     }
 }
 
+
+/**
+ * Title bar of a Home section: tap the title to collapse or expand it; the ⋮ menu also moves the
+ * section or removes it from Home (it can be brought back in Settings → Arrange Home screen).
+ */
+@Composable
+fun HomeSectionHeader(
+    title: String,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+    onRemove: () -> Unit,
+    marker: @Composable () -> Unit = { androidx.compose.foundation.layout.Box(Modifier.size(8.dp).background(Retro.Pink)) },
+    action: (@Composable () -> Unit)? = null,
+) {
+    var menu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val rotation by androidx.compose.animation.core.animateFloatAsState(if (collapsed) -90f else 0f, label = "chevron")
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).retroClickable(RoundedCornerShape(8.dp)) { onToggle() }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            marker()
+            Spacer(Modifier.width(10.dp))
+            Text(title.uppercase(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 12.sp), color = Retro.Ink)
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                Icons.Filled.KeyboardArrowDown, if (collapsed) "Expand $title" else "Collapse $title", tint = Retro.InkDim,
+                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation },
+            )
+        }
+        if (!collapsed) action?.invoke()
+        androidx.compose.foundation.layout.Box {
+            IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Filled.MoreVert, "$title options", tint = Retro.InkDim)
+            }
+            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Retro.PanelHi) {
+                androidx.compose.material3.DropdownMenuItem(text = { Text(if (collapsed) "Expand" else "Collapse") }, onClick = { menu = false; onToggle() })
+                if (onMoveUp != null) androidx.compose.material3.DropdownMenuItem(text = { Text("Move up") }, onClick = { menu = false; onMoveUp() })
+                if (onMoveDown != null) androidx.compose.material3.DropdownMenuItem(text = { Text("Move down") }, onClick = { menu = false; onMoveDown() })
+                androidx.compose.material3.DropdownMenuItem(text = { Text("Remove from Home", color = Retro.Pink) }, onClick = { menu = false; onRemove() })
+            }
+        }
+    }
+}

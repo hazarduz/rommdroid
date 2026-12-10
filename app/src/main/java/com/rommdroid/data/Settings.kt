@@ -40,6 +40,8 @@ data class SettingsState(
     /** Home screen: section order (HomeSection names) and hidden sections. */
     val homeOrder: List<String> = emptyList(),
     val homeHidden: Set<String> = emptySet(),
+    /** Home sections folded down to their title bar. */
+    val homeCollapsed: Set<String> = emptySet(),
     /** platformId -> true for built-in core, false for external app. Missing = platform default. */
     val builtInOverrides: Map<String, Boolean> = emptyMap(),
     val onboarded: Boolean = false,
@@ -47,6 +49,19 @@ data class SettingsState(
     val rommConfigured get() = rommUrl.isNotBlank() && rommUser.isNotBlank()
     val homeLayout: List<HomeSection> get() = HomeSection.resolve(homeOrder)
     val homeHiddenSections: Set<HomeSection> get() = HomeSection.entries.filter { it.name in homeHidden }.toSet()
+    val homeCollapsedSections: Set<HomeSection> get() = HomeSection.entries.filter { it.name in homeCollapsed }.toSet()
+
+    /** Moves a Home section [by] places among the visible ones. */
+    fun moveHomeSection(section: HomeSection, by: Int): SettingsState {
+        val order = homeLayout.toMutableList()
+        val visible = order.filter { it.name !in homeHidden }
+        val vi = visible.indexOf(section)
+        val target = visible.getOrNull(vi + by) ?: return this
+        order.remove(section)
+        val ti = order.indexOf(target)
+        order.add(if (by > 0) ti + 1 else ti, section)
+        return copy(homeOrder = order.map { it.name })
+    }
     fun useBuiltIn(p: Platform) = p.core != null && (builtInOverrides[p.id] ?: p.builtInByDefault)
 }
 
@@ -79,6 +94,7 @@ class Settings(context: Context) {
         dsSwapScreens = prefs.getBoolean("ds_swap", false),
         homeOrder = prefs.getString("home_order", "")!!.split(',').filter { it.isNotBlank() },
         homeHidden = prefs.getStringSet("home_hidden", emptySet())!!.toSet(),
+        homeCollapsed = prefs.getStringSet("home_collapsed", emptySet())!!.toSet(),
         builtInOverrides = runCatching {
             json.decodeFromString<Map<String, Boolean>>(prefs.getString("builtin_overrides", "{}")!!)
         }.getOrDefault(emptyMap()),
@@ -109,6 +125,7 @@ class Settings(context: Context) {
             .putBoolean("ds_swap", s.dsSwapScreens)
             .putString("home_order", s.homeOrder.joinToString(","))
             .putStringSet("home_hidden", s.homeHidden)
+            .putStringSet("home_collapsed", s.homeCollapsed)
             .putString("builtin_overrides", json.encodeToString(s.builtInOverrides))
             .putBoolean("onboarded", s.onboarded)
             .apply()

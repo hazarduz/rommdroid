@@ -26,7 +26,7 @@ Requires Android 7.0 or later. 64-bit ARM devices get the best core selection.
 - **Two screens** (AYN Thor, or an external display) – *Settings → Screens* chooses whether games open on the main or the second screen (built-in emulator, RetroArch and other apps). Nintendo DS uses both: top screen on one display, touch screen on the other (with a swap option). 3DS emulators such as Azahar keep their own dual-screen settings.
 - **Favourites & To Play** – heart or bookmark any game from its page; both lists sit on Home and have their own screens with *Add games* (search, filter by system, tick several at once) and a pencil for removing games. Listed games show a small heart or bookmark on their cover. Lists are stored on the device.
 - **Reliable downloads** – downloads from RomM retry automatically and resume from where they stopped (HTTP range requests), keep running with the screen off or in another app (progress notification), and can be resumed or cancelled from the game page.
-- **Arrange Home** – *Settings → Home screen → Arrange Home screen* reorders Home's sections and shows or hides each one.
+- **Arrange Home** – tap a Home section's title to collapse or expand it; its ⋮ menu moves it or removes it from Home. *Settings → Home screen → Arrange Home screen* reorders every section, shows or removes it, and brings removed ones back.
 - **Built-in emulation** – the emulator core for a system is downloaded from the official libretro buildbot the first time you play it, and kept for next time.
 - **Touch controls** styled per system (Game Boy, Mega Drive 6-button, PlayStation shapes, DS, N64 analog stick…):
   - fade out after **10 seconds** without touches (Settings → Touch controls: Never/5/10/15/30 s); any touch brings them back,

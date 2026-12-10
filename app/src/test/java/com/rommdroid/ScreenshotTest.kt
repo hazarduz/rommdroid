@@ -244,6 +244,16 @@ class ScreenshotTest {
                 downloadErrors = mapOf(game.key to "Download stopped after 6 tries: unexpected end of stream. Tap Resume to carry on.")), settings, {}, {}, {}, {}, {})
         }
     }
+    @Test fun homeCollapsed() = shot("34_home_collapsed") {
+        androidx.compose.runtime.CompositionLocalProvider(com.rommdroid.ui.LocalLists provides sampleLists) {
+            Phone("home") {
+                HomeScreen(lib, {}, {}, {}, {}, {}, {}, lists = sampleLists,
+                    layout = listOf(com.rommdroid.data.HomeSection.FAVOURITES, com.rommdroid.data.HomeSection.TO_PLAY, com.rommdroid.data.HomeSection.SYSTEMS, com.rommdroid.data.HomeSection.RECENT),
+                    hidden = setOf(com.rommdroid.data.HomeSection.STATS, com.rommdroid.data.HomeSection.CONTINUE, com.rommdroid.data.HomeSection.LIST_SHORTCUTS),
+                    collapsed = setOf(com.rommdroid.data.HomeSection.TO_PLAY, com.rommdroid.data.HomeSection.SYSTEMS))
+            }
+        }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

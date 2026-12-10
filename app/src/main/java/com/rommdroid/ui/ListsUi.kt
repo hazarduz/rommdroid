@@ -260,6 +260,17 @@ fun AddGamesScreen(list: GameList, lists: ListsState, lib: LibraryState, onBack:
     }
 }
 
+/** Just the games of a list, as a sideways row (Home draws the title bar). */
+@Composable
+fun ListGamesRow(list: GameList, lists: ListsState, lib: LibraryState, onGame: (Game) -> Unit) {
+    val games = lists.games(list, lib).take(20)
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(games, key = { list.name + it.key }) { g ->
+            GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], Modifier.width(128.dp), showPlatform = true) { onGame(g) }
+        }
+    }
+}
+
 /** A Home row for one list (only when it has games). */
 @Composable
 fun ListRow(list: GameList, lists: ListsState, lib: LibraryState, onAll: () -> Unit, onGame: (Game) -> Unit) {

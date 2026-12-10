@@ -175,6 +175,10 @@ class MainActivity : ComponentActivity() {
                                         onList = { nav.navigate(it.route()) },
                                         layout = settings.homeLayout,
                                         hidden = settings.homeHiddenSections,
+                                        collapsed = settings.homeCollapsedSections,
+                                        onToggleSection = { sec -> vm.updateSettings { s -> s.copy(homeCollapsed = if (sec.name in s.homeCollapsed) s.homeCollapsed - sec.name else s.homeCollapsed + sec.name) } },
+                                        onMoveSection = { sec, by -> vm.updateSettings { it.moveHomeSection(sec, by) } },
+                                        onRemoveSection = { sec -> vm.updateSettings { it.copy(homeHidden = it.homeHidden + sec.name) } },
                                         banner = {
                                             if (updateLater) com.rommdroid.ui.UpdateBanner(update, dismissedUpdate, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::dismissUpdate)
                                         },
