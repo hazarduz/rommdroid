@@ -39,7 +39,19 @@ class VirtualGamepadView(context: Context) : View(context) {
     var scale = 1f
         set(v) { field = v; relayout() }
     var style: PadStyle = PadStyle.GENERIC
-        set(v) { field = v; relayout() }
+        set(v) { field = v; theme = PadLayouts.theme(v); relayout() }
+    private var theme = PadTheme()
+    private val bounds = android.graphics.Rect()
+
+    /** Draws [label] centred on (cx, cy) by its actual ink, not the font's line box. */
+    private fun drawCentered(c: Canvas, label: String, cx: Float, cy: Float) {
+        // Bounds are measured from a left-aligned origin, so draw left-aligned too.
+        val align = text.textAlign
+        text.textAlign = Paint.Align.LEFT
+        text.getTextBounds(label, 0, label.length, bounds)
+        c.drawText(label, cx - bounds.exactCenterX(), cy - bounds.exactCenterY(), text)
+        text.textAlign = align
+    }
 
     private val density = resources.displayMetrics.density
     private val pixelFont: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.press_start_2p) }.getOrNull()
@@ -206,8 +218,8 @@ class VirtualGamepadView(context: Context) : View(context) {
             lineTo(p.cx + arm, p.cy + e); lineTo(p.cx - arm, p.cy + e); lineTo(p.cx - arm, p.cy + arm)
             lineTo(p.cx - e, p.cy + arm); lineTo(p.cx - e, p.cy - arm); lineTo(p.cx - arm, p.cy - arm); close()
         }
-        fill.color = 0xCC22232B.toInt(); c.drawPath(path, fill)
-        stroke.color = 0x99FFFFFF.toInt(); c.drawPath(path, stroke)
+        fill.color = theme.dpad; c.drawPath(path, fill)
+        stroke.color = theme.outline; c.drawPath(path, stroke)
         // highlight pressed arms
         fill.color = 0xFF3EE6C1.toInt()
         val e = r * 0.82f
@@ -215,11 +227,12 @@ class VirtualGamepadView(context: Context) : View(context) {
         if (KeyEvent.KEYCODE_DPAD_DOWN in pressed) c.drawRect(p.cx - arm, p.cy + arm, p.cx + arm, p.cy + e, fill)
         if (KeyEvent.KEYCODE_DPAD_LEFT in pressed) c.drawRect(p.cx - e, p.cy - arm, p.cx - arm, p.cy + arm, fill)
         if (KeyEvent.KEYCODE_DPAD_RIGHT in pressed) c.drawRect(p.cx + arm, p.cy - arm, p.cx + e, p.cy + arm, fill)
-        fill.color = 0x33FFFFFF; c.drawCircle(p.cx, p.cy, arm * 0.55f, fill)
-        // arrows
-        text.textSize = r * 0.2f; text.color = 0xAAFFFFFF.toInt()
-        c.drawText("▲", p.cx, p.cy - e * 0.62f, text); c.drawText("▼", p.cx, p.cy + e * 0.78f, text)
-        c.drawText("◀", p.cx - e * 0.7f, p.cy + text.textSize * 0.4f, text); c.drawText("▶", p.cx + e * 0.7f, p.cy + text.textSize * 0.4f, text)
+        fill.color = (theme.dpadInk and 0x00FFFFFF) or 0x33000000; c.drawCircle(p.cx, p.cy, arm * 0.55f, fill)
+        // arrows, centred in each arm
+        val mid = (e + arm) / 2f
+        text.textSize = r * 0.2f; text.color = theme.dpadInk
+        drawCentered(c, "▲", p.cx, p.cy - mid); drawCentered(c, "▼", p.cx, p.cy + mid)
+        drawCentered(c, "◀", p.cx - mid, p.cy); drawCentered(c, "▶", p.cx + mid, p.cy)
         text.color = Color.WHITE
     }
 
@@ -229,11 +242,11 @@ class VirtualGamepadView(context: Context) : View(context) {
         val pos = stickPos[el.source]
         val kx = p.cx + (pos?.x ?: 0f) * p.r * 0.6f
         val ky = p.cy + (pos?.y ?: 0f) * p.r * 0.6f
-        fill.color = if (pos != null) 0xFF3EE6C1.toInt() else 0xDD2B2D36.toInt()
+        fill.color = if (pos != null) 0xFF3EE6C1.toInt() else theme.stickKnob
         c.drawCircle(kx, ky, p.r * 0.48f, fill)
-        stroke.color = 0x99FFFFFF.toInt(); c.drawCircle(kx, ky, p.r * 0.48f, stroke)
+        stroke.color = theme.outline; c.drawCircle(kx, ky, p.r * 0.48f, stroke)
         if (el.source == GLRetroView.MOTION_SOURCE_ANALOG_RIGHT) {
-            text.textSize = p.r * 0.32f; c.drawText("C", kx, ky + text.textSize * 0.4f, text)
+            text.textSize = p.r * 0.32f; drawCentered(c, "C", kx, ky)
         }
     }
 
@@ -243,18 +256,25 @@ class VirtualGamepadView(context: Context) : View(context) {
         fill.color = 0x66000000; c.drawCircle(p.cx, p.cy + p.r * 0.12f, p.r, fill)
         fill.color = if (down) 0xFFFFFFFF.toInt() else el.color
         c.drawCircle(p.cx, p.cy + if (down) p.r * 0.08f else 0f, p.r, fill)
-        stroke.color = if (down) 0xFF3EE6C1.toInt() else 0x80FFFFFF.toInt()
+        stroke.color = if (down) 0xFF3EE6C1.toInt() else theme.outline
         c.drawCircle(p.cx, p.cy + if (down) p.r * 0.08f else 0f, p.r, stroke)
-        val ink = if (down) el.color or 0xFF000000.toInt() else Color.WHITE
+        val lightButton = Color.luminance(el.color) > 0.6f
+        val ink = when {
+            down && lightButton -> 0xFF0B0C12.toInt()
+            down -> el.color or 0xFF000000.toInt()
+            lightButton -> theme.faceInk.takeIf { Color.luminance(it) < 0.6f } ?: 0xFF5F626B.toInt()
+            else -> Color.WHITE
+        }
         val cy = p.cy + if (down) p.r * 0.08f else 0f
         val g = p.r * 0.42f
         stroke.strokeWidth = 3f * density
         when (el.glyph) {
-            Glyph.TEXT -> { text.color = ink; text.textSize = p.r * 0.62f; c.drawText(el.label, p.cx, cy + text.textSize * 0.4f, text); text.color = Color.WHITE }
-            Glyph.TRIANGLE -> { stroke.color = if (down) ink else 0xFF4DD0B5.toInt(); c.drawPath(Path().apply { moveTo(p.cx, cy - g); lineTo(p.cx + g, cy + g * 0.75f); lineTo(p.cx - g, cy + g * 0.75f); close() }, stroke) }
-            Glyph.CIRCLE -> { stroke.color = if (down) ink else 0xFFFF6B7A.toInt(); c.drawCircle(p.cx, cy, g * 0.9f, stroke) }
-            Glyph.CROSS -> { stroke.color = if (down) ink else 0xFF8FA8FF.toInt(); c.drawLine(p.cx - g * 0.8f, cy - g * 0.8f, p.cx + g * 0.8f, cy + g * 0.8f, stroke); c.drawLine(p.cx + g * 0.8f, cy - g * 0.8f, p.cx - g * 0.8f, cy + g * 0.8f, stroke) }
-            Glyph.SQUARE -> { stroke.color = if (down) ink else 0xFFF48FB1.toInt(); c.drawRect(p.cx - g * 0.75f, cy - g * 0.75f, p.cx + g * 0.75f, cy + g * 0.75f, stroke) }
+            Glyph.TEXT -> { text.color = ink; text.textSize = p.r * 0.62f; drawCentered(c, el.label, p.cx, cy); text.color = Color.WHITE }
+            // PlayStation symbols in their own colours; the triangle is centred by its middle, not its tip.
+            Glyph.TRIANGLE -> { stroke.color = if (down) ink else PadLayouts.PS_TRIANGLE; val t = g * 0.9f; c.drawPath(Path().apply { moveTo(p.cx, cy - t); lineTo(p.cx + t * 1.05f, cy + t * 0.75f); lineTo(p.cx - t * 1.05f, cy + t * 0.75f); close(); offset(0f, t * 0.12f) }, stroke) }
+            Glyph.CIRCLE -> { stroke.color = if (down) ink else PadLayouts.PS_CIRCLE; c.drawCircle(p.cx, cy, g * 0.82f, stroke) }
+            Glyph.CROSS -> { stroke.color = if (down) ink else PadLayouts.PS_CROSS; val k = g * 0.72f; c.drawLine(p.cx - k, cy - k, p.cx + k, cy + k, stroke); c.drawLine(p.cx + k, cy - k, p.cx - k, cy + k, stroke) }
+            Glyph.SQUARE -> { stroke.color = if (down) ink else PadLayouts.PS_SQUARE; val k = g * 0.68f; c.drawRect(p.cx - k, cy - k, p.cx + k, cy + k, stroke) }
         }
         stroke.strokeWidth = 2f * density
     }
@@ -264,12 +284,15 @@ class VirtualGamepadView(context: Context) : View(context) {
         val down = el.key in pressed
         val rad = r.height() / 2
         fill.color = 0x66000000; c.drawRoundRect(RectF(r.left, r.top + 3 * density, r.right, r.bottom + 3 * density), rad, rad, fill)
-        fill.color = if (down) 0xFF3EE6C1.toInt() else (el.color and 0x00FFFFFF) or 0xDD000000.toInt()
+        val body = if (el.color == PadElement.DEFAULT_PILL) theme.pill else el.color
+        fill.color = if (down) 0xFF3EE6C1.toInt() else (body and 0x00FFFFFF) or 0xDD000000.toInt()
         c.drawRoundRect(r, rad, rad, fill)
-        stroke.color = 0x80FFFFFF.toInt(); c.drawRoundRect(r, rad, rad, stroke)
-        text.textSize = min(r.height() * 0.38f, 11f * density * scale)
-        text.color = if (down) 0xFF0B0C12.toInt() else Color.WHITE
-        c.drawText(el.label, r.centerX(), r.centerY() + text.textSize * 0.4f, text)
+        stroke.color = theme.outline; c.drawRoundRect(r, rad, rad, stroke)
+        // Small enough to sit comfortably inside the pill, whatever the label's length.
+        text.textSize = min(r.height() * 0.36f, 10f * density * scale)
+        while (text.textSize > 6f * density && text.measureText(el.label) > r.width() * 0.72f) text.textSize *= 0.92f
+        text.color = if (down) 0xFF0B0C12.toInt() else theme.pillInk
+        drawCentered(c, el.label, r.centerX(), r.centerY())
         text.color = Color.WHITE
     }
 

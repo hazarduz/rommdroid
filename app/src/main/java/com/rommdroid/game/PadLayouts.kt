@@ -47,15 +47,52 @@ sealed class PadElement {
     ) : PadElement()
     data class Pill(
         override val anchor: Anchor, override val dx: Float, override val dy: Float,
-        val key: Int, val label: String, val w: Float = 62f, val h: Float = 26f, val color: Int = 0xFF3A3D52.toInt(),
+        val key: Int, val label: String, val w: Float = 62f, val h: Float = 26f, val color: Int = DEFAULT_PILL,
     ) : PadElement()
+
+    companion object {
+        /** Pill colour meaning "use the controller style's own pill colour". */
+        const val DEFAULT_PILL = 0xFF3A3D52.toInt()
+    }
 }
 
+/** Colours of a controller style: D-pad, circle pad, pill buttons and face-button labels. */
+data class PadTheme(
+    val dpad: Int = 0xCC22232B.toInt(),
+    val dpadInk: Int = 0xAAFFFFFF.toInt(),
+    val stickKnob: Int = 0xDD2B2D36.toInt(),
+    val pill: Int = 0xFF3A3D52.toInt(),
+    val pillInk: Int = 0xFFFFFFFF.toInt(),
+    val faceInk: Int = 0xFFFFFFFF.toInt(),
+    val outline: Int = 0x80FFFFFF.toInt(),
+)
+
 object PadLayouts {
+    /** Nintendo DS Lite / 3DS XL: white buttons with grey lettering, grey circle pad. */
+    val HANDHELD_WHITE = PadTheme(
+        dpad = 0xF0EDEDF1.toInt(), dpadInk = 0xFF8A8D96.toInt(), stickKnob = 0xF0B9BBC2.toInt(),
+        pill = 0xFFE4E4E9.toInt(), pillInk = 0xFF5F626B.toInt(), faceInk = 0xFF7D808A.toInt(), outline = 0x66000000,
+    )
+    /** PlayStation: dark buttons, light-grey Start/Select. */
+    val PLAYSTATION = PadTheme(pill = 0xFF2B2D36.toInt(), pillInk = 0xFFD8D8DE.toInt())
+
+    fun theme(style: PadStyle): PadTheme = when (style) {
+        PadStyle.NDS, PadStyle.N3DS -> HANDHELD_WHITE
+        PadStyle.PSX -> PLAYSTATION
+        else -> PadTheme()
+    }
+
+    /** Official PlayStation symbol colours. */
+    const val PS_TRIANGLE = 0xFF2FBF9F.toInt()
+    const val PS_CIRCLE = 0xFFE5484D.toInt()
+    const val PS_CROSS = 0xFF7B9BE6.toInt()
+    const val PS_SQUARE = 0xFFE48FC6.toInt()
+
     private const val GREY = 0xFF2E3142.toInt()
     private const val MAROON = 0xFF9A2257.toInt()
     private const val INDIGO = 0xFF4B3FA6.toInt()
     private const val BLACK = 0xFF18181C.toInt()
+    private const val WHITE = 0xFFF2F2F5.toInt()
 
     fun layout(style: PadStyle, portrait: Boolean): List<PadElement> {
         val list = mutableListOf<PadElement>()
@@ -131,7 +168,7 @@ object PadLayouts {
             }
             PadStyle.NDS -> {
                 dpad()
-                diamond(colors = intArrayOf(GREY, GREY, GREY, GREY), labels = arrayOf("X", "A", "B", "Y"), keys = intArrayOf(RetroKeys.X, RetroKeys.A, RetroKeys.B, RetroKeys.Y))
+                diamond(colors = intArrayOf(WHITE, WHITE, WHITE, WHITE), labels = arrayOf("X", "A", "B", "Y"), keys = intArrayOf(RetroKeys.X, RetroKeys.A, RetroKeys.B, RetroKeys.Y))
                 shoulders(RetroKeys.L to "L", RetroKeys.R to "R")
                 startSelect()
             }
@@ -139,7 +176,7 @@ object PadLayouts {
                 // Circle pad (analog) above a smaller D-pad, as on the console.
                 list += PadElement.Stick(left, cx, cy - (if (portrait) 30f else 90f), radius = 60f)
                 list += PadElement.DPad(left, cx - (if (portrait) 46f else 0f), cy + (if (portrait) 100f else 40f) , radius = 46f)
-                diamond(colors = intArrayOf(GREY, GREY, GREY, GREY), labels = arrayOf("X", "A", "B", "Y"), keys = intArrayOf(RetroKeys.X, RetroKeys.A, RetroKeys.B, RetroKeys.Y))
+                diamond(colors = intArrayOf(WHITE, WHITE, WHITE, WHITE), labels = arrayOf("X", "A", "B", "Y"), keys = intArrayOf(RetroKeys.X, RetroKeys.A, RetroKeys.B, RetroKeys.Y))
                 shoulders(RetroKeys.L to "L", RetroKeys.R to "R", RetroKeys.L2 to "ZL", RetroKeys.R2 to "ZR")
                 startSelect()
             }
