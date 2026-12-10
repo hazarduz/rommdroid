@@ -94,6 +94,7 @@ fun SettingsScreen(
     retroArch: (@Composable () -> Unit)? = null,
     screens: (@Composable () -> Unit)? = null,
     homeLayout: (@Composable () -> Unit)? = null,
+    rommBios: (@Composable () -> Unit)? = null,
 ) {
     val connection = lib.connection
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -238,6 +239,7 @@ fun SettingsScreen(
                 biosFiles.forEach { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Filled.Memory, null, tint = Retro.Violet, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(it, style = MaterialTheme.typography.bodySmall) } }
                 Spacer(Modifier.height(8.dp))
                 PixelButton("Import BIOS", onImportBios, color = Retro.PanelHi, icon = Icons.Filled.Memory, height = 44.dp)
+                if (rommBios != null) { Spacer(Modifier.height(16.dp)); rommBios() }
             }
         }
         if (retroAchievements != null) item { Card("RetroAchievements", Retro.Amber) { retroAchievements() } }

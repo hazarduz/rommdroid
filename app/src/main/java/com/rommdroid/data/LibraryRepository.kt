@@ -38,6 +38,13 @@ data class LibraryState(
     val downloadErrors: Map<String, String> = emptyMap(),
     /** How far a stopped download got (0..1), for "Resume download (45%)". */
     val partial: Map<String, Float> = emptyMap(),
+    /** BIOS / firmware files on the RomM server. */
+    val firmware: List<RommFirmware> = emptyList(),
+    /** Firmware ids being downloaded right now. */
+    val biosBusy: Set<Int> = emptySet(),
+    /** Bumped when BIOS files change on the device, so screens recheck what's installed. */
+    val biosVersion: Int = 0,
+    val biosMessage: String? = null,
     val lastError: String? = null,
     /** Cover art being saved for offline use: done / total (total 0 = nothing to do). */
     val artworkDone: Int = 0,
@@ -80,6 +87,10 @@ class LibraryRepository(
             // Systems that only RomM knows about, so cached games for them still show offline.
             runCatching {
                 Platforms.register(json.decodeFromString(ListSerializer(Platform.serializer()), File(cacheDir, "platforms.json").readText()))
+            }
+            runCatching {
+                val fw = json.decodeFromString(ListSerializer(RommFirmware.serializer()), File(cacheDir, "firmware.json").readText())
+                _state.update { it.copy(firmware = fw) }
             }
             val local = readList("local.json")
             val rommGames = readList("romm.json")
@@ -161,6 +172,10 @@ class LibraryRepository(
             Platforms.register(added)
             runCatching { File(cacheDir, "platforms.json").writeText(json.encodeToString(ListSerializer(Platform.serializer()), added)) }
             _state.update { it.copy(connection = ConnectionState.Connected(version, cfg.user), rommPlatforms = platforms) }
+            runCatching { romm.firmware(cfg) }.onSuccess { fw ->
+                _state.update { it.copy(firmware = fw) }
+                runCatching { File(cacheDir, "firmware.json").writeText(json.encodeToString(ListSerializer(RommFirmware.serializer()), fw)) }
+            }
             val games = withContext(Dispatchers.IO) {
                 // Every system RomM has, four at a time to go easy on the server.
                 val gate = kotlinx.coroutines.sync.Semaphore(4)
@@ -237,6 +252,57 @@ class LibraryRepository(
             _state.update { it.copy(downloadErrors = it.downloadErrors - game.key) }
             refreshDownloaded()
         }
+    }
+
+    // ---------- BIOS / firmware from RomM ----------
+
+    /** The RomMDroid system a firmware file belongs to. */
+    fun platformOf(fw: RommFirmware): Platform? = _state.value.rommPlatforms.firstOrNull { it.id == fw.rommPlatformId }?.platform
+
+    fun firmwareFor(platform: Platform): List<RommFirmware> = _state.value.firmware.filter { platformOf(it)?.id == platform.id }
+
+    fun isInstalled(fw: RommFirmware) = files.isBiosInstalled(platformOf(fw), fw)
+
+    /** Downloads firmware files one by one; returns how many failed. */
+    suspend fun downloadFirmware(list: List<RommFirmware>): Int {
+        val cfg = rommConfig() ?: return list.size
+        var failed = 0
+        for (fw in list) {
+            _state.update { it.copy(biosBusy = it.biosBusy + fw.id) }
+            val r = runCatching { romm.downloadFirmware(cfg, fw, files.biosTarget(platformOf(fw), fw.fileName)) }
+            if (r.isFailure) failed++
+            _state.update {
+                it.copy(biosBusy = it.biosBusy - fw.id, biosVersion = it.biosVersion + 1,
+                    biosMessage = r.exceptionOrNull()?.let { e -> "${fw.fileName}: ${e.message}" } ?: it.biosMessage)
+            }
+        }
+        return failed
+    }
+
+    fun downloadFirmwareInBackground(list: List<RommFirmware>) { scope.launch { _state.update { it.copy(biosMessage = null) }; downloadFirmware(list) } }
+
+    /** Before playing: fetch any of this system's BIOS files that RomM has and the device doesn't. */
+    suspend fun ensureFirmware(platform: Platform): Int {
+        if (!settings.value.autoBios || rommConfig() == null) return 0
+        val missing = firmwareFor(platform).filter { !isInstalled(it) }
+        if (missing.isEmpty()) return 0
+        downloadFirmware(missing)
+        return missing.size
+    }
+
+    /**
+     * Copies the BIOS files on this device to Download/RomMDroid/BIOS/<system>/ so other emulator
+     * apps (RetroArch, NetherSX2…) can be pointed at them. Returns how many were copied.
+     */
+    suspend fun exportFirmware(): Int = withContext(Dispatchers.IO) {
+        var n = 0
+        for (fw in _state.value.firmware) {
+            val p = platformOf(fw)
+            val f = files.biosTarget(p, fw.fileName).takeIf { it.exists() } ?: continue
+            runCatching { SharedDownloads.save(context, f, "BIOS/${p?.shortName ?: "Other"}") }.onSuccess { n++ }
+        }
+        _state.update { it.copy(biosMessage = "Copied $n file${if (n == 1) "" else "s"} to Download/RomMDroid/BIOS") }
+        n
     }
 
     fun deleteDownload(game: Game) {

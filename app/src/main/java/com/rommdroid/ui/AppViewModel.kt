@@ -167,6 +167,11 @@ class AppViewModel : ViewModel() {
                         }
                         try { cores.ensure(core) } finally { job.cancel() }
                     }
+                    // BIOS files this system needs, straight from the RomM server.
+                    if (repo.firmwareFor(platform).any { !repo.isInstalled(it) }) {
+                        _launch.value = LaunchState.Working(game, "Fetching ${platform.shortName} BIOS from RomM", null)
+                        repo.ensureFirmware(platform)
+                    }
                     _launch.value = LaunchState.Working(game, "Preparing game", null)
                     val file = repo.files.playableFile(game)
                     repo.markPlayed(game)

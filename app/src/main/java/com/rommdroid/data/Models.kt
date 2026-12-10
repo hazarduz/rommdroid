@@ -60,3 +60,14 @@ sealed interface ConnectionState {
     data class Connected(val version: String?, val user: String) : ConnectionState
     data class Failed(val message: String) : ConnectionState
 }
+
+/** A BIOS / firmware file stored in RomM for one system. */
+@Serializable
+data class RommFirmware(
+    val id: Int,
+    val rommPlatformId: Int,
+    val fileName: String,
+    val sizeBytes: Long = 0,
+    val md5: String? = null,
+    val verified: Boolean = false,
+)

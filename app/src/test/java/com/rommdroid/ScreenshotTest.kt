@@ -283,6 +283,22 @@ class ScreenshotTest {
     @Test fun settingsScreen() = shot("08_settings") {
         Phone("settings") { SettingsScreen(settings, lib.copy(artworkSaved = 214, artworkDone = 37, artworkTotal = 52), emptyMap(), "arm64-v8a", listOf("scph5501.bin"), {}, { _, _, _ -> Result.success(null) }, {}, {}, {}, {}) }
     }
+    @Test fun rommBios() = shot("08b_romm_bios") {
+        val fw = listOf(
+            com.rommdroid.data.RommFirmware(1, 1, "scph5501.bin", 524288, null, true),
+            com.rommdroid.data.RommFirmware(2, 1, "scph1001.bin", 524288, null, true),
+            com.rommdroid.data.RommFirmware(3, 2, "gba_bios.bin", 16384, null, true),
+            com.rommdroid.data.RommFirmware(4, 3, "aes_keys.txt", 1200, null, false),
+            com.rommdroid.data.RommFirmware(5, 4, "SCPH-70012_BIOS_V12_USA_200.BIN", 4194304, null, false),
+        )
+        val plats = mapOf(1 to "psx", 2 to "gba", 3 to "3ds", 4 to "ps2")
+        Box(Modifier.fillMaxSize().retroBackdrop().padding(16.dp)) {
+            com.rommdroid.ui.RommBiosSection(
+                lib.copy(firmware = fw, biosBusy = setOf(3)), settings,
+                { com.rommdroid.data.Platforms.byId(plats[it.rommPlatformId] ?: "") }, { it.id == 1 || it.id == 4 }, {}, {}, {},
+            )
+        }
+    }
     @Test fun onboarding() = shot("09_onboarding") {
         Box(Modifier.fillMaxSize().retroBackdrop()) { OnboardingScreen(SettingsState(), ConnectionState.NotConfigured, {}, { _, _, _ -> Result.success(null) }, {}, {}) }
     }

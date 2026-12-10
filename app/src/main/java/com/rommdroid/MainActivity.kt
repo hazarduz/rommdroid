@@ -64,6 +64,7 @@ import com.rommdroid.ui.theme.LabelFont
 import com.rommdroid.ui.theme.RomMDroidTheme
 import com.rommdroid.ui.theme.Retro
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import java.io.File
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -209,7 +210,10 @@ class MainActivity : ComponentActivity() {
                                 composable("systems") { SystemsScreen(lib) { nav.navigate("platform/${it.id}") } }
                                 composable("search") { SearchScreen(lib) { nav.navigate("game/${Uri.encode(it.key)}") } }
                                 composable("settings") {
-                                    val bios = remember(biosVersion.value) { vm.repo.files.systemDir.list()?.sorted() ?: emptyList() }
+                                    val bios = remember(biosVersion.value, lib.biosVersion) {
+                                        vm.repo.files.systemDir.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.map { it.relativeTo(vm.repo.files.systemDir).path }.sorted().toList()
+                                    }
+                                    val scope = androidx.compose.runtime.rememberCoroutineScope()
                                     SettingsScreen(
                                         settings, lib, cores, vm.cores.abi, bios,
                                         onUpdate = vm::updateSettings, onTestRomm = vm::testRomm,
@@ -217,6 +221,14 @@ class MainActivity : ComponentActivity() {
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
                                         homeLayout = { com.rommdroid.ui.HomeLayoutSettings(settings) { nav.navigate("arrangehome") } },
+                                        rommBios = if (settings.rommConfigured) ({
+                                            com.rommdroid.ui.RommBiosSection(
+                                                lib, settings, vm.repo::platformOf, vm.repo::isInstalled,
+                                                onDownload = { vm.repo.downloadFirmwareInBackground(it) },
+                                                onExport = { scope.launch { vm.repo.exportFirmware() } },
+                                                onUpdate = vm::updateSettings,
+                                            )
+                                        }) else null,
                                         screens = {
                                             val second = remember(settings) { com.rommdroid.game.Displays.second(this@MainActivity)?.let { com.rommdroid.game.Displays.info(it) } }
                                             com.rommdroid.ui.ScreensSettings(settings, second, vm::updateSettings)

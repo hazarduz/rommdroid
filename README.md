@@ -79,7 +79,7 @@ The tag must match `versionName` (the workflow refuses otherwise), and releases 
 
 Systems in the lower part of the table open in their own emulator app, started the same way ES-DE starts it. Every system on your RomM server shows up, including ones RomMDroid has never heard of.
 
-Zipped single games are extracted automatically. BIOS files can be imported in **Settings → BIOS files**.
+Zipped single games are extracted automatically. BIOS files can be imported in **Settings → BIOS files**, or downloaded straight from your RomM server (upload them in RomM under a system's Firmware). With "Download a system's BIOS automatically before playing" on, RomMDroid fetches any missing BIOS when you start a game. "Save to Downloads" copies them to `Download/RomMDroid/BIOS` for RetroArch and other emulator apps.
 
 ## Building
 

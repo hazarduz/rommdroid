@@ -143,6 +143,19 @@ class GameFiles(private val context: Context) {
         keep.setLastModified(System.currentTimeMillis())
     }
 
+    /**
+     * Where a BIOS / firmware file goes so the built-in cores find it: the BIOS folder, except the
+     * 3DS (Citra) system files, which live in citra/sysdata/.
+     */
+    fun biosTarget(platform: Platform?, fileName: String): File {
+        val citraSysdata = setOf("aes_keys.txt", "seeddb.bin", "secret_sectors.bin", "boot9.bin", "boot11.bin", "sector0x96.bin", "otp.bin", "movable.sed")
+        return if (platform?.core == "citra" && fileName.lowercase() in citraSysdata) File(systemDir, "citra/sysdata/$fileName")
+        else File(systemDir, fileName)
+    }
+
+    fun isBiosInstalled(platform: Platform?, fw: RommFirmware): Boolean =
+        biosTarget(platform, fw.fileName).let { it.exists() && (fw.sizeBytes <= 0 || it.length() == fw.sizeBytes) }
+
     fun stateFile(game: Game, slot: Int) = File(statesDir, "${safe(game.key)}.slot$slot")
     fun sramFile(game: Game) = File(savesDir, "${safe(game.key)}.srm")
     private fun safe(key: String) = key.hashCode().toUInt().toString(16) + "_" + key.takeLast(40).replace(Regex("[^A-Za-z0-9._-]"), "_")

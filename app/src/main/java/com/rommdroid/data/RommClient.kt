@@ -91,6 +91,34 @@ class RommClient(private val http: OkHttpClient) {
         }.filter { it.romCount > 0 }
     }
 
+    /** Every BIOS / firmware file on the server (Settings → Firmware in RomM). */
+    suspend fun firmware(cfg: Config): List<RommFirmware> {
+        val arr = get(cfg) { addPathSegments("api/firmware") } as? JsonArray ?: return emptyList()
+        return arr.mapNotNull { it.obj }.mapNotNull { o ->
+            RommFirmware(
+                id = o.int("id") ?: return@mapNotNull null,
+                rommPlatformId = o.int("platform_id") ?: return@mapNotNull null,
+                fileName = o.str("file_name") ?: return@mapNotNull null,
+                sizeBytes = o.long("file_size_bytes") ?: 0,
+                md5 = o.str("md5_hash")?.lowercase(),
+                verified = o.bool("is_verified") ?: false,
+            )
+        }.filter { !it.fileName.startsWith(".") }
+    }
+
+    /** Downloads one firmware file to [dest]. */
+    suspend fun downloadFirmware(cfg: Config, fw: RommFirmware, dest: File) = withContext(Dispatchers.IO) {
+        val url = cfg.base.newBuilder().addPathSegments("api/firmware/${fw.id}/content").addPathSegment(fw.fileName).build()
+        http.newCall(cfg.request(url).newBuilder().header("Accept", "*/*").build()).execute().use { resp ->
+            checkOk(resp)
+            dest.parentFile?.mkdirs()
+            val tmp = File(dest.parentFile, dest.name + ".part")
+            resp.body?.byteStream()?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: throw RommException("Empty download")
+            if (fw.sizeBytes > 0 && tmp.length() != fw.sizeBytes) { tmp.delete(); throw IOException("${fw.fileName} arrived incomplete") }
+            if (!tmp.renameTo(dest)) throw RommException("Could not save ${fw.fileName}")
+        }
+    }
+
     /** Fetches every rom of a platform, page by page. */
     suspend fun roms(cfg: Config, platform: RommPlatform, pageSize: Int = 250): List<Game> {
         val out = mutableListOf<Game>()

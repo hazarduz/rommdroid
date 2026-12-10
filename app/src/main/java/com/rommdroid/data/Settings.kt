@@ -42,6 +42,8 @@ data class SettingsState(
     val homeHidden: Set<String> = emptySet(),
     /** Home sections folded down to their title bar. */
     val homeCollapsed: Set<String> = emptySet(),
+    /** Fetch a system's BIOS from RomM automatically before playing. */
+    val autoBios: Boolean = true,
     /** platformId -> true for built-in core, false for external app. Missing = platform default. */
     val builtInOverrides: Map<String, Boolean> = emptyMap(),
     val onboarded: Boolean = false,
@@ -95,6 +97,7 @@ class Settings(context: Context) {
         homeOrder = prefs.getString("home_order", "")!!.split(',').filter { it.isNotBlank() },
         homeHidden = prefs.getStringSet("home_hidden", emptySet())!!.toSet(),
         homeCollapsed = prefs.getStringSet("home_collapsed", emptySet())!!.toSet(),
+        autoBios = prefs.getBoolean("auto_bios", true),
         builtInOverrides = runCatching {
             json.decodeFromString<Map<String, Boolean>>(prefs.getString("builtin_overrides", "{}")!!)
         }.getOrDefault(emptyMap()),
@@ -126,6 +129,7 @@ class Settings(context: Context) {
             .putString("home_order", s.homeOrder.joinToString(","))
             .putStringSet("home_hidden", s.homeHidden)
             .putStringSet("home_collapsed", s.homeCollapsed)
+            .putBoolean("auto_bios", s.autoBios)
             .putString("builtin_overrides", json.encodeToString(s.builtInOverrides))
             .putBoolean("onboarded", s.onboarded)
             .apply()
