@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -297,6 +298,23 @@ class ScreenshotTest {
                 lib.copy(firmware = fw, biosBusy = setOf(3)), settings,
                 { com.rommdroid.data.Platforms.byId(plats[it.rommPlatformId] ?: "") }, { it.id == 1 || it.id == 4 }, {}, {}, {},
             )
+        }
+    }
+    @Test fun biosPicker() = shot("08c_bios_picker") {
+        val psx = com.rommdroid.data.Platforms.byId("psx")!!
+        val game = games.first { it.platformId == "psx" }
+        val opts = listOf(
+            com.rommdroid.data.BiosChoice.Option("scph1001.bin", true),
+            com.rommdroid.data.BiosChoice.Option("scph5501.bin", true),
+            com.rommdroid.data.BiosChoice.Option("scph5502.bin", false, com.rommdroid.data.RommFirmware(3, 1, "scph5502.bin", 524288, null, true)),
+        )
+        val s = settings.copy(biosChoices = mapOf("p:psx" to "scph1001.bin", "g:${game.key}" to "scph5502.bin"))
+        Box(Modifier.fillMaxSize().retroBackdrop().padding(16.dp)) {
+            Column {
+                com.rommdroid.ui.BiosPicker(psx, game, s, opts, { _, _ -> })
+                androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                com.rommdroid.ui.BiosPickerList(psx, game, s, opts, "scph5502.bin") {}
+            }
         }
     }
     @Test fun onboarding() = shot("09_onboarding") {

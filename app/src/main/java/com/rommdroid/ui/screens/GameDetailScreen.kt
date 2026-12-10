@@ -68,6 +68,7 @@ fun GameDetailScreen(
     onPlayRetroArch: (() -> Unit)? = null,
     listButtons: (@Composable () -> Unit)? = null,
     onCancelDownload: (() -> Unit)? = null,
+    bios: (@Composable () -> Unit)? = null,
 ) {
     val p = game.platform ?: return
     val accent = Color(p.accent)
@@ -146,6 +147,7 @@ fun GameDetailScreen(
                         }
                     }
                     if (listButtons != null) { Spacer(Modifier.height(12.dp)); listButtons() }
+                    if (bios != null) { Spacer(Modifier.height(12.dp)); bios() }
                 }
                 if (!game.summary.isNullOrBlank()) {
                     Spacer(Modifier.height(24.dp))

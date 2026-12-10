@@ -44,6 +44,8 @@ data class SettingsState(
     val homeCollapsed: Set<String> = emptySet(),
     /** Fetch a system's BIOS from RomM automatically before playing. */
     val autoBios: Boolean = true,
+    /** BIOS picked per system ("p:<platformId>") or per game ("g:<gameKey>"): a file name, or [BiosChoice.AUTO]. */
+    val biosChoices: Map<String, String> = emptyMap(),
     /** platformId -> true for built-in core, false for external app. Missing = platform default. */
     val builtInOverrides: Map<String, Boolean> = emptyMap(),
     val onboarded: Boolean = false,
@@ -98,6 +100,9 @@ class Settings(context: Context) {
         homeHidden = prefs.getStringSet("home_hidden", emptySet())!!.toSet(),
         homeCollapsed = prefs.getStringSet("home_collapsed", emptySet())!!.toSet(),
         autoBios = prefs.getBoolean("auto_bios", true),
+        biosChoices = runCatching {
+            json.decodeFromString<Map<String, String>>(prefs.getString("bios_choices", "{}")!!)
+        }.getOrDefault(emptyMap()),
         builtInOverrides = runCatching {
             json.decodeFromString<Map<String, Boolean>>(prefs.getString("builtin_overrides", "{}")!!)
         }.getOrDefault(emptyMap()),
@@ -130,6 +135,7 @@ class Settings(context: Context) {
             .putStringSet("home_hidden", s.homeHidden)
             .putStringSet("home_collapsed", s.homeCollapsed)
             .putBoolean("auto_bios", s.autoBios)
+            .putString("bios_choices", json.encodeToString(s.biosChoices))
             .putString("builtin_overrides", json.encodeToString(s.builtInOverrides))
             .putBoolean("onboarded", s.onboarded)
             .apply()

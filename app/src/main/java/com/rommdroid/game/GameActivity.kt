@@ -138,7 +138,7 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
         val data = GLRetroViewData(this).apply {
             coreFilePath = corePath
             gameFilePath = romPath
-            systemDirectory = files.systemDir.absolutePath
+            systemDirectory = intent.getStringExtra(EXTRA_SYSTEM) ?: files.systemDir.absolutePath
             savesDirectory = files.savesDir.absolutePath
             shader = shaderFor(this@GameActivity.shader)
             rumbleEventsEnabled = false
@@ -580,17 +580,21 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
         dual?.presentation?.let { runCatching { it.dismiss() } }
         overlay.dispose()
         super.onDestroy()
+        // Put anything the core saved in a picked-BIOS launch folder back into the real one.
+        if (isFinishing && intent.hasExtra(EXTRA_SYSTEM)) runCatching { com.rommdroid.data.BiosChoice.restore(files.runSystemDir, files.systemDir) }
     }
 
     companion object {
         private const val EXTRA_GAME = "game"
         private const val EXTRA_ROM = "rom"
         private const val EXTRA_CORE = "core"
+        private const val EXTRA_SYSTEM = "system"
 
-        fun intent(ctx: Context, game: Game, romPath: String, corePath: String) = Intent(ctx, GameActivity::class.java)
+        fun intent(ctx: Context, game: Game, romPath: String, corePath: String, systemDir: String? = null) = Intent(ctx, GameActivity::class.java)
             .putExtra(EXTRA_GAME, Json.encodeToString(Game.serializer(), game))
             .putExtra(EXTRA_ROM, romPath)
             .putExtra(EXTRA_CORE, corePath)
+            .apply { if (systemDir != null) putExtra(EXTRA_SYSTEM, systemDir) }
 
         @Suppress("unused") private fun touch(f: File) = f
     }

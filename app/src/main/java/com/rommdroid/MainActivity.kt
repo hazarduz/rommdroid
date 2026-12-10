@@ -90,6 +90,15 @@ class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     /** Android 13+: ask once, so download progress can show in the notification shade. */
+    @androidx.compose.runtime.Composable
+    private fun BiosPickerFor(p: com.rommdroid.data.Platform, game: com.rommdroid.data.Game?, settings: com.rommdroid.data.SettingsState, lib: com.rommdroid.data.LibraryState) {
+        if (!com.rommdroid.data.BiosChoice.supports(p)) return
+        val options = remember(p.id, lib.firmware, lib.biosVersion, biosVersion.value) { vm.repo.biosOptions(p) }
+        com.rommdroid.ui.BiosPicker(p, game, settings, options, { key, value ->
+            vm.updateSettings { s -> s.copy(biosChoices = if (value == null) s.biosChoices - key else s.biosChoices + (key to value)) }
+        })
+    }
+
     private fun askForNotifications() {
         if (android.os.Build.VERSION.SDK_INT < 33) return
         if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
@@ -257,9 +266,9 @@ class MainActivity : ComponentActivity() {
                                 composable("platform/{id}") { e ->
                                     val p = Platforms.byId(e.arguments?.getString("id") ?: "")
                                     if (p == null) EmptyState("Unknown system", "") else
-                                        PlatformScreen(p, lib, settings, p.core?.let { cores[it] }, onBack = { nav.popBackStack() }) {
-                                            nav.navigate("game/${Uri.encode(it.key)}")
-                                        }
+                                        PlatformScreen(p, lib, settings, p.core?.let { cores[it] }, onBack = { nav.popBackStack() },
+                                            onGame = { nav.navigate("game/${Uri.encode(it.key)}") },
+                                            bios = { BiosPickerFor(p, null, settings, lib) })
                                 }
                                 composable("game/{key}") { e ->
                                     val key = Uri.decode(e.arguments?.getString("key") ?: "")
@@ -278,6 +287,7 @@ class MainActivity : ComponentActivity() {
                                         onCancelDownload = { vm.repo.cancelDownload(game) },
                                         onDelete = { vm.repo.deleteDownload(game) },
                                         listButtons = { com.rommdroid.ui.ListButtons(game, lists, { vm.lists.toggle(it, game) }) },
+                                        bios = { game.platform?.let { BiosPickerFor(it, game, settings, lib) } },
                                         achievements = {
                                             val flow = remember(game.key, ra.signedIn, ra.gameId(game)) { vm.ra.gameState(game) }
                                             com.rommdroid.ui.AchievementsSection(flow) { nav.goTab("settings") }

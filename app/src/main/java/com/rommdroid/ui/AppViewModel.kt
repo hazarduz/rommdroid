@@ -14,6 +14,7 @@ import com.rommdroid.data.GameSource
 import com.rommdroid.data.LibraryState
 import com.rommdroid.data.SettingsState
 import com.rommdroid.game.GameActivity
+import com.rommdroid.data.BiosChoice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -172,11 +173,14 @@ class AppViewModel : ViewModel() {
                         _launch.value = LaunchState.Working(game, "Fetching ${platform.shortName} BIOS from RomM", null)
                         repo.ensureFirmware(platform)
                     }
+                    // The BIOS picked on the game or system page, if any.
+                    BiosChoice.effective(settings.value, game)?.let { _launch.value = LaunchState.Working(game, "Setting up BIOS $it", null) }
+                    val system = repo.prepareBios(game, settings.value)
                     _launch.value = LaunchState.Working(game, "Preparing game", null)
                     val file = repo.files.playableFile(game)
                     repo.markPlayed(game)
                     _launch.value = LaunchState.Idle
-                    activity.startActivity(GameActivity.intent(activity, game, file.absolutePath, cores.file(core).absolutePath), gameScreenOptions())
+                    activity.startActivity(GameActivity.intent(activity, game, file.absolutePath, cores.file(core).absolutePath, system?.absolutePath), gameScreenOptions())
                 } else {
                     _launch.value = LaunchState.Working(game, "Opening external emulator", null)
                     val uri: Uri = if (game.source == GameSource.LOCAL) {

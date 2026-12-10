@@ -111,6 +111,7 @@ fun PlatformScreen(
     coreState: CoreManager.CoreState?,
     onBack: () -> Unit,
     onGame: (Game) -> Unit,
+    bios: (@Composable () -> Unit)? = null,
 ) {
     var filter by rememberSaveable { mutableStateOf(SourceFilter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -132,6 +133,7 @@ fun PlatformScreen(
         item(span = { GridItemSpan(maxLineSpan) }) { PlatformBanner(platform, lib.countFor(platform.id), settings, coreState, onBack) }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
+                if (bios != null) { bios(); Spacer(Modifier.height(10.dp)) }
                 SearchToggle(query, { query = it }, "Search ${platform.shortName} games")
                 Spacer(Modifier.height(8.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

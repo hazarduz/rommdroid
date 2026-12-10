@@ -263,6 +263,29 @@ class LibraryRepository(
 
     fun isInstalled(fw: RommFirmware) = files.isBiosInstalled(platformOf(fw), fw)
 
+    /** BIOS files that can be picked for [platform] (see [BiosChoice]). */
+    fun biosOptions(platform: Platform): List<BiosChoice.Option> =
+        BiosChoice.options(platform, files.systemDir, _state.value.firmware, { platformOf(it)?.id }, ::isInstalled)
+
+    /**
+     * Gets the BIOS picked for [game] ready: downloads it from RomM if needed and returns the
+     * system folder to start the game with, or null to use the normal one.
+     */
+    suspend fun prepareBios(game: Game, settings: SettingsState): File? = withContext(Dispatchers.IO) {
+        val platform = game.platform ?: return@withContext null
+        BiosChoice.restore(files.runSystemDir, files.systemDir)
+        val name = BiosChoice.effective(settings, game) ?: return@withContext null
+        if (!BiosChoice.supports(platform)) return@withContext null
+        val options = biosOptions(platform)
+        val pick = options.firstOrNull { it.fileName == name }
+            ?: throw IllegalStateException("The BIOS picked for ${platform.shortName} ($name) isn't on this device or your RomM server any more. Pick another one on the game or system page.")
+        if (!pick.installed && pick.firmware != null) {
+            if (downloadFirmware(listOf(pick.firmware)) > 0) throw IllegalStateException("Couldn't download $name from RomM.")
+        }
+        val file = pick.firmware?.let { files.biosTarget(platform, it.fileName) } ?: File(files.systemDir, name)
+        BiosChoice.stage(files.systemDir, files.runSystemDir, platform.id, file, options.map { it.fileName })
+    }
+
     /** Downloads firmware files one by one; returns how many failed. */
     suspend fun downloadFirmware(list: List<RommFirmware>): Int {
         val cfg = rommConfig() ?: return list.size

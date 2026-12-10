@@ -14,6 +14,8 @@ class GameFiles(private val context: Context) {
     val downloadsRoot: File get() = File(context.getExternalFilesDir(null) ?: context.filesDir, "roms")
     private val playCache = File(context.cacheDir, "play")
     val systemDir: File get() = File(context.filesDir, "system").apply { mkdirs() }
+    /** System folder built for one launch when a BIOS was picked (see [BiosChoice]). */
+    val runSystemDir: File get() = File(context.filesDir, "system-run")
     val savesDir: File get() = File(context.filesDir, "saves").apply { mkdirs() }
     val statesDir: File get() = File(context.filesDir, "states").apply { mkdirs() }
 
