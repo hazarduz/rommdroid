@@ -22,6 +22,14 @@ class GameFiles(private val context: Context) {
     fun isDownloaded(game: Game): Boolean =
         game.source == GameSource.ROMM && rommDir(game).listFiles()?.any { !it.name.endsWith(".part") } == true
 
+    /** How much of a stopped download is already on the device (0..1), or null when none. */
+    fun partialFraction(game: Game): Float? {
+        if (game.source != GameSource.ROMM) return null
+        val part = File(rommDir(game), RommClient.PART_NAME)
+        if (!part.exists() || part.length() == 0L) return null
+        return if (game.sizeBytes > 0) (part.length().toFloat() / game.sizeBytes).coerceIn(0f, 0.99f) else 0f
+    }
+
     fun downloadedSize(game: Game): Long = rommDir(game).walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     fun deleteDownload(game: Game) { rommDir(game).deleteRecursively() }

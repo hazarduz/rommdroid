@@ -86,6 +86,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    /** Android 13+: ask once, so download progress can show in the notification shade. */
+    private fun askForNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("rommdroid", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_notifications", false)) return
+        prefs.edit().putBoolean("asked_notifications", true).apply()
+        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     private val biosVersion = mutableStateOf(0)
     private val pickBios = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -162,6 +173,8 @@ class MainActivity : ComponentActivity() {
                                         raCard = { if (ra.signedIn) com.rommdroid.ui.RaProfileCard(ra) { nav.goTab("settings") } },
                                         lists = lists,
                                         onList = { nav.navigate(it.route()) },
+                                        layout = settings.homeLayout,
+                                        hidden = settings.homeHiddenSections,
                                         banner = {
                                             if (updateLater) com.rommdroid.ui.UpdateBanner(update, dismissedUpdate, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::dismissUpdate)
                                         },
@@ -183,6 +196,9 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                composable("arrangehome") {
+                                    com.rommdroid.ui.ArrangeHomeScreen(settings, vm::updateSettings) { nav.popBackStack() }
+                                }
                                 composable("ondevice") {
                                     com.rommdroid.ui.screens.OnDeviceScreen(lib, onBack = { nav.popBackStack() }) { nav.navigate("game/${Uri.encode(it.key)}") }
                                 }
@@ -196,6 +212,7 @@ class MainActivity : ComponentActivity() {
                                         onAddFolder = { pickFolder.launch(null) }, onImportBios = { pickBios.launch(arrayOf("*/*")) },
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
+                                        homeLayout = { com.rommdroid.ui.HomeLayoutSettings(settings) { nav.navigate("arrangehome") } },
                                         screens = {
                                             val second = remember(settings) { com.rommdroid.game.Displays.second(this@MainActivity)?.let { com.rommdroid.game.Displays.info(it) } }
                                             com.rommdroid.ui.ScreensSettings(settings, second, vm::updateSettings)
@@ -236,12 +253,13 @@ class MainActivity : ComponentActivity() {
                                     else GameDetailScreen(
                                         game, lib, settings,
                                         onBack = { nav.popBackStack() },
-                                        onPlay = { vm.play(this@MainActivity, game) },
+                                        onPlay = { if (game.key !in lib.downloaded) askForNotifications(); vm.play(this@MainActivity, game) },
                                         onPlayExternal = { vm.play(this@MainActivity, game, forceExternal = true) },
                                         onPlayRetroArch = if (game.platform?.core != null && vm.retroArch.isInstalled()) {
                                             { vm.play(this@MainActivity, game, forceRetroArch = true) }
                                         } else null,
-                                        onDownload = { vm.repo.download(game) },
+                                        onDownload = { askForNotifications(); vm.repo.download(game) },
+                                        onCancelDownload = { vm.repo.cancelDownload(game) },
                                         onDelete = { vm.repo.deleteDownload(game) },
                                         listButtons = { com.rommdroid.ui.ListButtons(game, lists, { vm.lists.toggle(it, game) }) },
                                         achievements = {

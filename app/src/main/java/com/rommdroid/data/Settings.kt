@@ -37,11 +37,16 @@ data class SettingsState(
     val dsDualScreen: Boolean = true,
     /** Nintendo DS: swap which display shows which screen. */
     val dsSwapScreens: Boolean = false,
+    /** Home screen: section order (HomeSection names) and hidden sections. */
+    val homeOrder: List<String> = emptyList(),
+    val homeHidden: Set<String> = emptySet(),
     /** platformId -> true for built-in core, false for external app. Missing = platform default. */
     val builtInOverrides: Map<String, Boolean> = emptyMap(),
     val onboarded: Boolean = false,
 ) {
     val rommConfigured get() = rommUrl.isNotBlank() && rommUser.isNotBlank()
+    val homeLayout: List<HomeSection> get() = HomeSection.resolve(homeOrder)
+    val homeHiddenSections: Set<HomeSection> get() = HomeSection.entries.filter { it.name in homeHidden }.toSet()
     fun useBuiltIn(p: Platform) = p.core != null && (builtInOverrides[p.id] ?: p.builtInByDefault)
 }
 
@@ -72,6 +77,8 @@ class Settings(context: Context) {
         playOnSecondScreen = prefs.getBoolean("play_on_second", false),
         dsDualScreen = prefs.getBoolean("ds_dual", true),
         dsSwapScreens = prefs.getBoolean("ds_swap", false),
+        homeOrder = prefs.getString("home_order", "")!!.split(',').filter { it.isNotBlank() },
+        homeHidden = prefs.getStringSet("home_hidden", emptySet())!!.toSet(),
         builtInOverrides = runCatching {
             json.decodeFromString<Map<String, Boolean>>(prefs.getString("builtin_overrides", "{}")!!)
         }.getOrDefault(emptyMap()),
@@ -100,6 +107,8 @@ class Settings(context: Context) {
             .putBoolean("play_on_second", s.playOnSecondScreen)
             .putBoolean("ds_dual", s.dsDualScreen)
             .putBoolean("ds_swap", s.dsSwapScreens)
+            .putString("home_order", s.homeOrder.joinToString(","))
+            .putStringSet("home_hidden", s.homeHidden)
             .putString("builtin_overrides", json.encodeToString(s.builtInOverrides))
             .putBoolean("onboarded", s.onboarded)
             .apply()

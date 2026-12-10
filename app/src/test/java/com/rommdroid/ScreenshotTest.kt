@@ -234,6 +234,16 @@ class ScreenshotTest {
             GameDetailScreen(game, lib, settings, {}, {}, {}, {}, {}, listButtons = { com.rommdroid.ui.ListButtons(game, sampleLists, {}) })
         }
     }
+    @Test fun arrangeHome() = shot("32_arrange_home") {
+        Phone("x") { com.rommdroid.ui.ArrangeHomeScreen(settings.copy(homeOrder = listOf("FAVOURITES", "CONTINUE", "TO_PLAY"), homeHidden = setOf("STATS", "NEW_ON_ROMM")), {}, {}) }
+    }
+    @Test fun downloadStopped() = shot("33_download_resume") {
+        val game = games.first { it.title == "Neon Rally" }
+        Box(Modifier.fillMaxSize().retroBackdrop()) {
+            GameDetailScreen(game, lib.copy(downloads = emptyMap(), partial = mapOf(game.key to 0.47f),
+                downloadErrors = mapOf(game.key to "Download stopped after 6 tries: unexpected end of stream. Tap Resume to carry on.")), settings, {}, {}, {}, {}, {})
+        }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

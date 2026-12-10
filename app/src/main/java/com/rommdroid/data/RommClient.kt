@@ -2,6 +2,7 @@ package com.rommdroid.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -193,7 +194,17 @@ class RommClient(private val http: OkHttpClient) {
      * Downloads a rom into [dir], named as the server names it. Multi-file roms arrive as a zip.
      * [progress] gets values from 0 to 1 (or -1 when the size is unknown).
      */
-    suspend fun download(cfg: Config, game: Game, dir: File, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+    /**
+     * Downloads a rom into [dir], named as the server names it. Multi-file roms arrive as a zip.
+     *
+     * Survives flaky connections: the partial file is kept as `.rommdroid-download.part` and each
+     * retry asks the server for the rest with an HTTP Range request, up to [maxAttempts] tries with
+     * growing pauses. A transfer that ends early is never accepted as a finished game.
+     * [progress] gets 0..1 (or -1 when the size is unknown).
+     */
+    suspend fun download(
+        cfg: Config, game: Game, dir: File, maxAttempts: Int = 6, retryDelayMs: Long = 2000, progress: (Float) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
         val id = game.rommId ?: throw RommException("Not a RomM game")
         // RomM adds ".zip" itself when it bundles several files.
         val name = game.fileName
@@ -202,37 +213,75 @@ class RommClient(private val http: OkHttpClient) {
             .addPathSegment(name)
             .addQueryParameter("purpose", "play")
             .build()
-        val client = http.newBuilder().readTimeout(5, TimeUnit.MINUTES).build()
-        client.newCall(cfg.request(url).newBuilder().header("Accept", "*/*").build()).execute().use { resp ->
-            checkOk(resp)
-            val body = resp.body ?: throw RommException("Empty download")
-            val total = body.contentLength().takeIf { it > 0 } ?: game.sizeBytes
-            val serverName = contentDispositionName(resp.header("Content-Disposition"))
-            val dest = File(dir, (serverName ?: name).replace('/', '_').replace('\\', '_'))
-            dir.mkdirs()
-            val tmp = File(dir, dest.name + ".part")
-            body.byteStream().use { input ->
-                tmp.outputStream().use { out ->
-                    val buf = ByteArray(256 * 1024)
-                    var read = 0L
-                    var last = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        read += n
-                        if (read - last > 512 * 1024) {
-                            last = read
-                            progress(if (total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else -1f)
+        val client = http.newBuilder().readTimeout(2, TimeUnit.MINUTES).retryOnConnectionFailure(true).build()
+        dir.mkdirs()
+        val part = File(dir, PART_NAME)
+        val nameFile = File(dir, PART_NAME + ".name.part")
+        var lastError: Exception? = null
+        for (attempt in 1..maxAttempts) {
+            ensureActive()
+            try {
+                val have = if (part.exists()) part.length() else 0L
+                val req = cfg.request(url).newBuilder().header("Accept", "*/*")
+                    .apply { if (have > 0) header("Range", "bytes=$have-") }.build()
+                client.newCall(req).execute().use { resp ->
+                    if (resp.code == 416 && have > 0) {
+                        // Asked past the end: the earlier attempt already had everything.
+                        return@withContext finish(part, nameFile, dir, name, progress)
+                    }
+                    checkOk(resp)
+                    val body = resp.body ?: throw IOException("Empty download")
+                    contentDispositionName(resp.header("Content-Disposition"))?.let { if (!nameFile.exists()) nameFile.writeText(it) }
+                    val resuming = resp.code == 206 && have > 0
+                    if (!resuming && have > 0) part.delete() // server ignored the Range: start again
+                    val start = if (resuming) have else 0L
+                    val total = rangeTotal(resp.header("Content-Range"))
+                        ?: body.contentLength().takeIf { it > 0 }?.let { it + start }
+                        ?: game.sizeBytes.takeIf { it > 0 }
+                    java.io.FileOutputStream(part, resuming).use { out ->
+                        body.byteStream().use { input ->
+                            val buf = ByteArray(256 * 1024)
+                            var read = start
+                            var last = 0L
+                            while (true) {
+                                ensureActive()
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                read += n
+                                if (read - last > 512 * 1024) {
+                                    last = read
+                                    progress(if (total != null && total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else -1f)
+                                }
+                            }
                         }
                     }
+                    if (total != null && part.length() < total) throw IOException("Connection ended at ${part.length() * 100 / total}%")
+                    return@withContext finish(part, nameFile, dir, name, progress)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: RommException) {
+                throw e // wrong login, missing file…: retrying won't help
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt < maxAttempts) kotlinx.coroutines.delay(retryDelayMs * attempt)
             }
-            if (!tmp.renameTo(dest)) throw RommException("Could not save download")
-            progress(1f)
-            dest
         }
+        throw IOException("Download stopped after $maxAttempts tries: ${lastError?.message ?: "connection lost"}. Tap Resume to carry on.", lastError)
     }
+
+    private fun finish(part: File, nameFile: File, dir: File, fallbackName: String, progress: (Float) -> Unit): File {
+        val serverName = nameFile.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } ?: fallbackName
+        val dest = File(dir, serverName.replace('/', '_').replace('\\', '_'))
+        if (!part.renameTo(dest)) throw RommException("Could not save download")
+        nameFile.delete()
+        progress(1f)
+        return dest
+    }
+
+    /** "bytes 1000-1999/5000" -> 5000 */
+    private fun rangeTotal(header: String?): Long? = header?.substringAfterLast('/')?.trim()?.toLongOrNull()
 
     private fun contentDispositionName(header: String?): String? {
         if (header == null) return null
@@ -243,6 +292,9 @@ class RommClient(private val http: OkHttpClient) {
     }
 
     companion object {
+        /** Partial download, kept between attempts so the next one can resume. */
+        const val PART_NAME = ".rommdroid-download.part"
+
         fun defaultHttp(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)

@@ -93,11 +93,13 @@ fun SettingsScreen(
     retroAchievements: (@Composable () -> Unit)? = null,
     retroArch: (@Composable () -> Unit)? = null,
     screens: (@Composable () -> Unit)? = null,
+    homeLayout: (@Composable () -> Unit)? = null,
 ) {
     val connection = lib.connection
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Text("SETTINGS", fontFamily = PixelFont, fontSize = 18.sp, color = Retro.Ink, modifier = Modifier.padding(vertical = 8.dp)) }
         item { Card("RomM server", Retro.Mint) { RommForm(settings, connection, onUpdate, onTestRomm) } }
+        if (homeLayout != null) item { Card("Home screen", Retro.Pink) { homeLayout() } }
         if (settings.rommConfigured) item {
             Card("Artwork & info from RomM", Retro.Violet) {
                 Text("Cover art, descriptions, release year, genres, developer and screenshots come from your RomM library and are refreshed every time RomMDroid syncs.", style = MaterialTheme.typography.bodySmall, color = Retro.InkDim)

@@ -33,6 +33,10 @@ data class LibraryState(
     /** RomM games saved on this device, most recently downloaded first. */
     val downloadedGames: List<Game> = emptyList(),
     val downloadedBytes: Long = 0,
+    /** Why the last download of a game stopped (shown on its page with a Resume button). */
+    val downloadErrors: Map<String, String> = emptyMap(),
+    /** How far a stopped download got (0..1), for "Resume download (45%)". */
+    val partial: Map<String, Float> = emptyMap(),
     val lastError: String? = null,
     /** Cover art being saved for offline use: done / total (total 0 = nothing to do). */
     val artworkDone: Int = 0,
@@ -180,17 +184,46 @@ class LibraryRepository(
             }
             return
         }
-        _state.update { it.copy(downloads = it.downloads + (game.key to 0f)) }
-        scope.launch {
-            val r = runCatching {
+        _state.update { it.copy(downloads = it.downloads + (game.key to (it.partial[game.key] ?: 0f)), downloadErrors = it.downloadErrors - game.key) }
+        // Keeps the app running (with a notification) while downloads are in progress.
+        runCatching { DownloadService.start(context) }
+        val job = scope.launch {
+            val r: Result<Unit> = try {
                 romm.download(cfg, game, files.rommDir(game)) { p ->
                     _state.update { it.copy(downloads = it.downloads + (game.key to p)) }
                 }
+                Result.success(Unit)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                files.deleteDownload(game)
+                Result.failure(RommException("Download cancelled"))
+            } catch (e: Exception) {
+                // Keep the partial file: Resume carries on from there.
+                Result.failure(e)
             }
-            if (r.isFailure) files.deleteDownload(game)
-            _state.update { it.copy(downloads = it.downloads - game.key, lastError = r.exceptionOrNull()?.message) }
+            jobs.remove(game.key)
+            val err = r.exceptionOrNull()?.takeIf { it.message != "Download cancelled" }?.let { it.message ?: it.javaClass.simpleName }
+            _state.update {
+                it.copy(
+                    downloads = it.downloads - game.key, lastError = err,
+                    downloadErrors = if (err != null) it.downloadErrors + (game.key to err) else it.downloadErrors - game.key,
+                )
+            }
             refreshDownloaded()
-            withContext(Dispatchers.Main) { onDone(r.map { }) }
+            withContext(Dispatchers.Main) { onDone(r) }
+        }
+        jobs[game.key] = job
+    }
+
+    private val jobs = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+
+    /** Stops a download and throws away what it had. */
+    fun cancelDownload(game: Game) {
+        jobs.remove(game.key)?.cancel()
+        scope.launch {
+            kotlinx.coroutines.delay(300)
+            if (!_state.value.downloads.containsKey(game.key)) files.deleteDownload(game)
+            _state.update { it.copy(downloadErrors = it.downloadErrors - game.key) }
+            refreshDownloaded()
         }
     }
 
@@ -206,8 +239,10 @@ class LibraryRepository(
             .distinctBy { it.key }
             .filter { files.isDownloaded(it) }
             .sortedByDescending { files.rommDir(it).lastModified() }
+        val partial = st.romm.filter { it.key !in st.downloads }.mapNotNull { g -> files.partialFraction(g)?.let { g.key to it } }.toMap()
         _state.update {
             it.copy(
+                partial = partial,
                 downloaded = games.map { g -> g.key }.toSet(),
                 downloadedGames = games,
                 downloadedBytes = games.sumOf { g -> files.downloadedSize(g) },

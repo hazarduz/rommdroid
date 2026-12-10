@@ -48,6 +48,7 @@ import com.rommdroid.ui.components.GameCover
 import com.rommdroid.ui.components.PixelButton
 import com.rommdroid.ui.components.PixelChip
 import com.rommdroid.ui.components.PlatformArt
+import com.rommdroid.ui.components.retroClickable
 import com.rommdroid.ui.theme.LabelFont
 import com.rommdroid.ui.theme.PixelFont
 import com.rommdroid.ui.theme.Retro
@@ -66,6 +67,7 @@ fun GameDetailScreen(
     achievements: (@Composable () -> Unit)? = null,
     onPlayRetroArch: (() -> Unit)? = null,
     listButtons: (@Composable () -> Unit)? = null,
+    onCancelDownload: (() -> Unit)? = null,
 ) {
     val p = game.platform ?: return
     val accent = Color(p.accent)
@@ -107,14 +109,25 @@ fun GameDetailScreen(
 
                 Spacer(Modifier.height(20.dp))
                 Column(Modifier.widthIn(max = 520.dp)) {
+                    val partial = lib.partial[game.key]
+                    val downloadError = lib.downloadErrors[game.key]
                     if (progress != null) {
-                        Text("DOWNLOADING ${if (progress >= 0) "${(progress * 100).toInt()}%" else "…"}", fontFamily = LabelFont, color = Retro.Mint)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("DOWNLOADING ${if (progress >= 0) "${(progress * 100).toInt()}%" else "…"}", fontFamily = LabelFont, color = Retro.Mint, modifier = Modifier.weight(1f))
+                            if (onCancelDownload != null) Text("CANCEL", fontFamily = LabelFont, color = Retro.Pink,
+                                modifier = Modifier.retroClickable(RoundedCornerShape(6.dp)) { onCancelDownload() }.padding(horizontal = 8.dp, vertical = 4.dp))
+                        }
                         Spacer(Modifier.height(6.dp))
                         LinearProgressIndicator(progress = { progress.coerceAtLeast(0f) }, Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = Retro.Mint)
+                        Text("Keeps going with the screen off or in another app.", style = MaterialTheme.typography.bodySmall, color = Retro.InkDim, modifier = Modifier.padding(top = 4.dp))
                         Spacer(Modifier.height(12.dp))
+                    } else if (downloadError != null) {
+                        Text(downloadError, style = MaterialTheme.typography.bodySmall, color = Retro.Pink)
+                        Spacer(Modifier.height(10.dp))
                     }
                     val inRetroArch = settings.useRetroArch && onPlayRetroArch != null
                     val playLabel = when {
+                        game.source == GameSource.ROMM && !downloaded && partial != null -> "Resume download & play"
                         game.source == GameSource.ROMM && !downloaded -> if (inRetroArch) "Download & play in RetroArch" else "Download & play"
                         inRetroArch -> "Play in RetroArch"
                         else -> "Play"
@@ -129,7 +142,7 @@ fun GameDetailScreen(
                         PixelButton("Other app", onPlayExternal, Modifier.weight(1f), color = Retro.PanelHi, icon = Icons.AutoMirrored.Filled.OpenInNew, height = 46.dp)
                         if (game.source == GameSource.ROMM) {
                             if (downloaded) PixelButton("Remove", onDelete, Modifier.weight(1f), color = Retro.PanelHi, icon = Icons.Filled.Delete, height = 46.dp)
-                            else PixelButton("Download", onDownload, Modifier.weight(1f), color = Retro.PanelHi, icon = Icons.Filled.CloudDownload, height = 46.dp, enabled = progress == null)
+                            else PixelButton(if (partial != null) "Resume ${(partial * 100).toInt()}%" else "Download", onDownload, Modifier.weight(1f), color = Retro.PanelHi, icon = Icons.Filled.CloudDownload, height = 46.dp, enabled = progress == null)
                         }
                     }
                     if (listButtons != null) { Spacer(Modifier.height(12.dp)); listButtons() }

@@ -43,6 +43,7 @@ import com.rommdroid.data.ConnectionState
 import com.rommdroid.data.Game
 import com.rommdroid.data.LibraryState
 import com.rommdroid.data.Platform
+import com.rommdroid.data.HomeSection
 import com.rommdroid.data.Platforms
 import com.rommdroid.ui.components.GameCard
 import com.rommdroid.ui.components.GameCover
@@ -103,6 +104,8 @@ fun HomeScreen(
     raCard: @Composable () -> Unit = {},
     lists: com.rommdroid.data.ListsState? = null,
     onList: (com.rommdroid.data.GameList) -> Unit = {},
+    layout: List<HomeSection> = HomeSection.defaultOrder,
+    hidden: Set<HomeSection> = emptySet(),
 ) {
     val platforms = rememberPlatforms(lib) {
         val withGames = Platforms.all.filter { lib.countFor(it.id) > 0 }
@@ -125,64 +128,79 @@ fun HomeScreen(
             }
         }
         item { banner() }
-        item {
-            val last = lib.recents.firstOrNull()?.game
-            if (last != null) ContinueHero(last, onPlay = { onPlay(last) }, onOpen = { onGame(last) })
-            else WelcomeHero(lib, onSettings)
-        }
-        item { StatsStrip(lib, onOnDevice, onAllSystems) }
-        item { raCard() }
-        if (lists != null) {
-            item { com.rommdroid.ui.ListShortcuts(lists, onList) }
-            item { com.rommdroid.ui.ListRow(com.rommdroid.data.GameList.FAVOURITES, lists, lib, { onList(com.rommdroid.data.GameList.FAVOURITES) }, onGame) }
-            item { com.rommdroid.ui.ListRow(com.rommdroid.data.GameList.TO_PLAY, lists, lib, { onList(com.rommdroid.data.GameList.TO_PLAY) }, onGame) }
-        }
-        if (lib.recents.size > 1) {
-            item { SectionHeader("Recently played") }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(lib.recents.drop(1), key = { it.game.key }) { r ->
-                        GameCard(r.game, r.game.key in lib.downloaded, lib.downloads[r.game.key], Modifier.width(128.dp), showPlatform = true) { onGame(r.game) }
+        layout.filter { it !in hidden }.forEach { section ->
+            when (section) {
+                HomeSection.CONTINUE -> item(key = "continue") {
+                    val last = lib.recents.firstOrNull()?.game
+                    if (last != null) ContinueHero(last, onPlay = { onPlay(last) }, onOpen = { onGame(last) })
+                    else WelcomeHero(lib, onSettings)
+                }
+                HomeSection.STATS -> item(key = "stats") { StatsStrip(lib, onOnDevice, onAllSystems) }
+                HomeSection.RETROACHIEVEMENTS -> item(key = "ra") { raCard() }
+                HomeSection.LIST_SHORTCUTS -> if (lists != null) item(key = "lists") { com.rommdroid.ui.ListShortcuts(lists, onList) }
+                HomeSection.FAVOURITES -> if (lists != null) item(key = "fav") {
+                    com.rommdroid.ui.ListRow(com.rommdroid.data.GameList.FAVOURITES, lists, lib, { onList(com.rommdroid.data.GameList.FAVOURITES) }, onGame)
+                }
+                HomeSection.TO_PLAY -> if (lists != null) item(key = "toplay") {
+                    com.rommdroid.ui.ListRow(com.rommdroid.data.GameList.TO_PLAY, lists, lib, { onList(com.rommdroid.data.GameList.TO_PLAY) }, onGame)
+                }
+                HomeSection.RECENT -> {
+                    // With "Continue playing" shown, the most recent game is already up there.
+                    val recent = if (HomeSection.CONTINUE in hidden) lib.recents else lib.recents.drop(1)
+                    if (recent.isNotEmpty()) {
+                        item(key = "recent-h") { SectionHeader("Recently played") }
+                        item(key = "recent") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(recent, key = { it.game.key }) { r ->
+                                    GameCard(r.game, r.game.key in lib.downloaded, lib.downloads[r.game.key], Modifier.width(128.dp), showPlatform = true) { onGame(r.game) }
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
-        item { SectionHeader("Systems") { Text("ALL ›", fontFamily = LabelFont, color = Retro.Mint, modifier = Modifier.retroClickable { onAllSystems() }.padding(6.dp)) } }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(platforms, key = { it.id }) { p ->
-                    PlatformCard(p, lib.countFor(p.id), Modifier.width(168.dp).aspectRatio(0.82f)) { onPlatform(p) }
-                }
-            }
-        }
-        if (lib.rommRecent.isNotEmpty()) {
-            item { SectionHeader("New on RomM") }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(lib.rommRecent, key = { it.key }) { g ->
-                        GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], Modifier.width(128.dp), showPlatform = true) { onGame(g) }
+                HomeSection.SYSTEMS -> {
+                    item(key = "systems-h") { SectionHeader("Systems") { Text("ALL ›", fontFamily = LabelFont, color = Retro.Mint, modifier = Modifier.retroClickable { onAllSystems() }.padding(6.dp)) } }
+                    item(key = "systems") {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(platforms, key = { it.id }) { p ->
+                                PlatformCard(p, lib.countFor(p.id), Modifier.width(168.dp).aspectRatio(0.82f)) { onPlatform(p) }
+                            }
+                        }
                     }
                 }
-            }
-        }
-        // Downloads first (newest first) so a game you just fetched from RomM is right here.
-        val onDevice = lib.onDevice.take(20)
-        if (onDevice.isNotEmpty()) {
-            item {
-                SectionHeader("On this device") {
-                    Text("ALL ${lib.onDeviceCount} ›", fontFamily = LabelFont, color = Retro.Mint, modifier = Modifier.retroClickable { onOnDevice() }.padding(6.dp))
+                HomeSection.NEW_ON_ROMM -> if (lib.rommRecent.isNotEmpty()) {
+                    item(key = "new-h") { SectionHeader("New on RomM") }
+                    item(key = "new") {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(lib.rommRecent, key = { it.key }) { g ->
+                                GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], Modifier.width(128.dp), showPlatform = true) { onGame(g) }
+                            }
+                        }
+                    }
                 }
-            }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(onDevice, key = { "dev-" + it.key }) { g ->
-                        GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], Modifier.width(128.dp), showPlatform = true) { onGame(g) }
+                HomeSection.ON_DEVICE -> {
+                    // Downloads first (newest first) so a game you just fetched from RomM is right here.
+                    val onDevice = lib.onDevice.take(20)
+                    if (onDevice.isNotEmpty()) {
+                        item(key = "device-h") {
+                            SectionHeader("On this device") {
+                                Text("ALL ${lib.onDeviceCount} ›", fontFamily = LabelFont, color = Retro.Mint, modifier = Modifier.retroClickable { onOnDevice() }.padding(6.dp))
+                            }
+                        }
+                        item(key = "device") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(onDevice, key = { "dev-" + it.key }) { g ->
+                                    GameCard(g, g.key in lib.downloaded, lib.downloads[g.key], Modifier.width(128.dp), showPlatform = true) { onGame(g) }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
 
 @Composable
 private fun rememberPlatforms(lib: LibraryState, calc: () -> List<Platform>) = androidx.compose.runtime.remember(lib.local.size, lib.romm.size) { calc() }
