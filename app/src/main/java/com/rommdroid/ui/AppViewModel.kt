@@ -52,6 +52,8 @@ class AppViewModel : ViewModel() {
 
     val ra = app.ra
     val raState = ra.state
+    val lists = app.lists
+    val listsState = lists.state
 
     init {
         viewModelScope.launch { updates.checkOnLaunch() }

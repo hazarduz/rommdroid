@@ -48,6 +48,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rommdroid.data.Platforms
+import com.rommdroid.ui.route
 import com.rommdroid.ui.AppViewModel
 import com.rommdroid.ui.LaunchDialog
 import com.rommdroid.ui.components.EmptyState
@@ -105,9 +106,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             RomMDroidTheme {
               val ra by vm.raState.collectAsStateWithLifecycle()
+              val lists by vm.listsState.collectAsStateWithLifecycle()
               androidx.compose.runtime.CompositionLocalProvider(
                   com.rommdroid.ui.components.LocalArtwork provides vm.repo.artwork,
                   com.rommdroid.ui.LocalRa provides ra,
+                  com.rommdroid.ui.LocalLists provides lists,
               ) {
                 val nav = rememberNavController()
                 val lib by vm.library.collectAsStateWithLifecycle()
@@ -157,10 +160,28 @@ class MainActivity : ComponentActivity() {
                                         onAllSystems = { nav.goTab("systems") },
                                         onOnDevice = { nav.navigate("ondevice") },
                                         raCard = { if (ra.signedIn) com.rommdroid.ui.RaProfileCard(ra) { nav.goTab("settings") } },
+                                        lists = lists,
+                                        onList = { nav.navigate(it.route()) },
                                         banner = {
                                             if (updateLater) com.rommdroid.ui.UpdateBanner(update, dismissedUpdate, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) }, vm::dismissUpdate)
                                         },
                                     )
+                                }
+                                com.rommdroid.data.GameList.entries.forEach { list ->
+                                    composable(list.route()) {
+                                        com.rommdroid.ui.ListScreen(
+                                            list, lists, lib, onBack = { nav.popBackStack() },
+                                            onGame = { nav.navigate("game/${Uri.encode(it.key)}") },
+                                            onAdd = { nav.navigate(list.route() + "/add") },
+                                            onRemove = { vm.lists.remove(list, listOf(it)) },
+                                        )
+                                    }
+                                    composable(list.route() + "/add") {
+                                        com.rommdroid.ui.AddGamesScreen(list, lists, lib, onBack = { nav.popBackStack() }) { picked ->
+                                            vm.lists.add(list, picked)
+                                            nav.popBackStack()
+                                        }
+                                    }
                                 }
                                 composable("ondevice") {
                                     com.rommdroid.ui.screens.OnDeviceScreen(lib, onBack = { nav.popBackStack() }) { nav.navigate("game/${Uri.encode(it.key)}") }
@@ -210,6 +231,7 @@ class MainActivity : ComponentActivity() {
                                 composable("game/{key}") { e ->
                                     val key = Uri.decode(e.arguments?.getString("key") ?: "")
                                     val game = lib.find(key)
+                                        ?: (lists.favourites + lists.toPlay).firstOrNull { it.game.key == key }?.game
                                     if (game == null) EmptyState("Game not found", "It may have been removed from its source.")
                                     else GameDetailScreen(
                                         game, lib, settings,
@@ -221,6 +243,7 @@ class MainActivity : ComponentActivity() {
                                         } else null,
                                         onDownload = { vm.repo.download(game) },
                                         onDelete = { vm.repo.deleteDownload(game) },
+                                        listButtons = { com.rommdroid.ui.ListButtons(game, lists, { vm.lists.toggle(it, game) }) },
                                         achievements = {
                                             val flow = remember(game.key, ra.signedIn, ra.gameId(game)) { vm.ra.gameState(game) }
                                             com.rommdroid.ui.AchievementsSection(flow) { nav.goTab("settings") }

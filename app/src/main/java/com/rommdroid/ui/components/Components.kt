@@ -254,7 +254,10 @@ fun GameCard(
     Column(modifier.retroClickable(shape) { onClick() }.background(Retro.Panel).border(1.dp, Retro.Line, shape)) {
         Box(Modifier.fillMaxWidth().aspectRatio(0.78f)) {
             GameCover(game, Modifier.fillMaxSize())
-            SourceBadge(game, downloaded, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            Column(Modifier.align(Alignment.TopEnd).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SourceBadge(game, downloaded)
+                com.rommdroid.ui.ListBadges(game)
+            }
             com.rommdroid.ui.RaCoverChip(game, Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 34.dp))
             if (showPlatform) game.platform?.let {
                 PixelChip(it.shortName, Color(it.accent), Modifier.align(Alignment.TopStart).padding(6.dp), filled = true)

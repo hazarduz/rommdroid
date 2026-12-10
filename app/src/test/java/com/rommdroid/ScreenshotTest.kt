@@ -207,6 +207,33 @@ class ScreenshotTest {
             }
         }
     }
+    private val sampleLists get() = com.rommdroid.data.ListsState(
+        favourites = listOf("Midnight Circuit", "Pixel Quest", "Neon Rally", "Stylus Detectives").mapIndexed { i, t -> com.rommdroid.data.ListEntry(games.first { it.title == t }, 100L - i) },
+        toPlay = listOf("Echoes of Aster", "Starfall Tactics", "Valley Story").mapIndexed { i, t -> com.rommdroid.data.ListEntry(games.first { it.title == t }, 100L - i) },
+    )
+    @Test fun homeWithLists() = shot("28_home_lists") {
+        androidx.compose.runtime.CompositionLocalProvider(com.rommdroid.ui.LocalLists provides sampleLists) {
+            Phone("home") {
+                Box(Modifier.fillMaxSize()) {
+                    HomeScreen(lib, {}, {}, {}, {}, {}, {}, lists = sampleLists)
+                }
+            }
+        }
+    }
+    @Test fun favouritesScreen() = shot("29_favourites") {
+        androidx.compose.runtime.CompositionLocalProvider(com.rommdroid.ui.LocalLists provides sampleLists) {
+            Phone("x") { com.rommdroid.ui.ListScreen(com.rommdroid.data.GameList.FAVOURITES, sampleLists, lib, {}, {}, {}, {}) }
+        }
+    }
+    @Test fun addToPlayScreen() = shot("30_add_to_play") {
+        Phone("x") { com.rommdroid.ui.AddGamesScreen(com.rommdroid.data.GameList.TO_PLAY, sampleLists, lib, {}) {} }
+    }
+    @Test fun detailWithListButtons() = shot("31_game_lists_buttons") {
+        val game = games.first { it.title == "Midnight Circuit" }
+        Box(Modifier.fillMaxSize().retroBackdrop()) {
+            GameDetailScreen(game, lib, settings, {}, {}, {}, {}, {}, listButtons = { com.rommdroid.ui.ListButtons(game, sampleLists, {}) })
+        }
+    }
     @Test fun onDevice() = shot("19_on_this_device") { Phone("x") { com.rommdroid.ui.screens.OnDeviceScreen(lib, {}) {} } }
     @Test fun settingsUpdates() = shot("20_settings_updates") {
         Phone("settings") {

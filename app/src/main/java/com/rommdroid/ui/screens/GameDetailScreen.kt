@@ -65,6 +65,7 @@ fun GameDetailScreen(
     onDelete: () -> Unit,
     achievements: (@Composable () -> Unit)? = null,
     onPlayRetroArch: (() -> Unit)? = null,
+    listButtons: (@Composable () -> Unit)? = null,
 ) {
     val p = game.platform ?: return
     val accent = Color(p.accent)
@@ -131,6 +132,7 @@ fun GameDetailScreen(
                             else PixelButton("Download", onDownload, Modifier.weight(1f), color = Retro.PanelHi, icon = Icons.Filled.CloudDownload, height = 46.dp, enabled = progress == null)
                         }
                     }
+                    if (listButtons != null) { Spacer(Modifier.height(12.dp)); listButtons() }
                 }
                 if (!game.summary.isNullOrBlank()) {
                     Spacer(Modifier.height(24.dp))

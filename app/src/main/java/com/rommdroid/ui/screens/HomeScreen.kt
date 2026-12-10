@@ -101,6 +101,8 @@ fun HomeScreen(
     onOnDevice: () -> Unit = {},
     banner: @Composable () -> Unit = {},
     raCard: @Composable () -> Unit = {},
+    lists: com.rommdroid.data.ListsState? = null,
+    onList: (com.rommdroid.data.GameList) -> Unit = {},
 ) {
     val platforms = rememberPlatforms(lib) {
         val withGames = Platforms.all.filter { lib.countFor(it.id) > 0 }
@@ -130,6 +132,11 @@ fun HomeScreen(
         }
         item { StatsStrip(lib, onOnDevice, onAllSystems) }
         item { raCard() }
+        if (lists != null) {
+            item { com.rommdroid.ui.ListShortcuts(lists, onList) }
+            item { com.rommdroid.ui.ListRow(com.rommdroid.data.GameList.FAVOURITES, lists, lib, { onList(com.rommdroid.data.GameList.FAVOURITES) }, onGame) }
+            item { com.rommdroid.ui.ListRow(com.rommdroid.data.GameList.TO_PLAY, lists, lib, { onList(com.rommdroid.data.GameList.TO_PLAY) }, onGame) }
+        }
         if (lib.recents.size > 1) {
             item { SectionHeader("Recently played") }
             item {
