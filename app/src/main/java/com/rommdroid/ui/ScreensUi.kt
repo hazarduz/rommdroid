@@ -51,15 +51,15 @@ fun ScreensSettings(settings: SettingsState, second: Displays.Info?, onUpdate: (
         Text("Applies to the built-in emulator, RetroArch and other emulator apps.", style = MaterialTheme.typography.bodySmall, color = Retro.InkDim,
             modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(12.dp))
-        Toggle("Nintendo DS: use both screens", settings.dsDualScreen, enabled = second != null) { v -> onUpdate { it.copy(dsDualScreen = v) } }
+        Toggle("DS & 3DS: use both screens", settings.dsDualScreen, enabled = second != null) { v -> onUpdate { it.copy(dsDualScreen = v) } }
         Text(
             "Top screen on the screen the game runs on, touch screen on the other one (built-in emulator).",
             style = MaterialTheme.typography.bodySmall, color = Retro.InkDim,
         )
-        Toggle("Swap the DS screens", settings.dsSwapScreens, enabled = second != null && settings.dsDualScreen) { v -> onUpdate { it.copy(dsSwapScreens = v) } }
+        Toggle("Swap the top and bottom screens", settings.dsSwapScreens, enabled = second != null && settings.dsDualScreen) { v -> onUpdate { it.copy(dsSwapScreens = v) } }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Nintendo 3DS runs in its own emulator app (e.g. Azahar), which has its own dual-screen settings; “Play games on” still chooses the screen it opens on.",
+            "Applies to DS and 3DS games in the built-in emulator. If you set 3DS to open in another app (e.g. Azahar), that app's own dual-screen settings apply.",
             style = MaterialTheme.typography.bodySmall, color = Retro.InkDim,
         )
     }

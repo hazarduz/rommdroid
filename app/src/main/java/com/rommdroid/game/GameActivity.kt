@@ -205,7 +205,15 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
     private fun currentDisplayId(): Int =
         if (Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else @Suppress("DEPRECATION") windowManager.defaultDisplay.displayId
 
-    private fun wantsDual(): Boolean = game.platformId == "nds" && game.platform?.core == "melonds" && settings.dsDualScreen
+    /** Screen shapes of this game's console when split across two displays (DS or 3DS), else null. */
+    private fun dualGeometry(): DualGeometry? = when {
+        !settings.dsDualScreen -> null
+        game.platformId == "nds" && game.platform?.core == "melonds" -> DualGeometry.DS
+        game.platformId == "3ds" && game.platform?.core == "citra" -> DualGeometry.N3DS
+        else -> null
+    }
+
+    private fun wantsDual(): Boolean = dualGeometry() != null
 
     private fun setUpDualScreen() {
         if (!wantsDual()) return
@@ -213,11 +221,12 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
         val swap = settings.dsSwapScreens
         val smooth = settings.shader == ShaderChoice.SMOOTH
         // Top screen here and the touch screen on the other display (or the other way round when swapped).
-        val mainSlice = ScreenSliceView(this, bottomHalf = swap, smooth = smooth)
-        val secondSlice = ScreenSliceView(this, bottomHalf = !swap, smooth = smooth)
+        val geometry = dualGeometry()!!
+        val mainSlice = ScreenSliceView(this, bottomHalf = swap, smooth = smooth, geometry = geometry)
+        val secondSlice = ScreenSliceView(this, bottomHalf = !swap, smooth = smooth, geometry = geometry)
         (if (swap) mainSlice else secondSlice).onTouchFrame = ::forwardTouch
-        retroView.holder.setFixedSize(DsLayout.BUFFER_W, DsLayout.BUFFER_H)
-        val mirror = FrameMirror(retroView) { bmp -> mainSlice.show(bmp); secondSlice.show(bmp) }
+        retroView.holder.setFixedSize(geometry.bufferW, geometry.bufferH)
+        val mirror = FrameMirror(retroView, geometry) { bmp -> mainSlice.show(bmp); secondSlice.show(bmp) }
         dual = Dual(other, mainSlice, secondSlice, DsSecondScreen(this, other, secondSlice), mirror)
         lifecycleScope.launch {
             retroView.getGLRetroEvents().collect { if (it is GLRetroView.GLRetroEvents.FrameRendered) mirror.capture() }
@@ -262,7 +271,7 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
                     FrameLayout(ctx).apply {
                         if (d != null) {
                             // Dual screen: the game renders off to the side, under an opaque view showing this screen's half.
-                            addView(retroView, FrameLayout.LayoutParams(DsLayout.BUFFER_W / 2, DsLayout.BUFFER_H / 2))
+                            addView(retroView, FrameLayout.LayoutParams(dualGeometry()!!.bufferW / 2, dualGeometry()!!.bufferH / 2))
                             addView(d.mainSlice, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                         } else {
                             addView(retroView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -271,7 +280,7 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
                     }
                 },
                 update = { root ->
-                    val h = if (d != null) DsLayout.BUFFER_H / 2 else if (portrait) gameHeightPx else FrameLayout.LayoutParams.MATCH_PARENT
+                    val h = if (d != null) dualGeometry()!!.bufferH / 2 else if (portrait) gameHeightPx else FrameLayout.LayoutParams.MATCH_PARENT
                     (retroView.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                         if (lp.height != h) { lp.height = h; lp.gravity = android.view.Gravity.TOP; retroView.layoutParams = lp }
                     }
@@ -548,6 +557,19 @@ class GameActivity : ComponentActivity(), VirtualGamepadView.Listener {
         "melonds" -> if (wantsDual() && Displays.others(this, currentDisplayId()).isNotEmpty())
             arrayOf(Variable("melonds_touch_mode", "Touch"), Variable("melonds_screen_layout", "Top/Bottom"), Variable("melonds_screen_gap", "0"))
             else arrayOf(Variable("melonds_touch_mode", "Touch"), Variable("melonds_screen_layout", "Top/Bottom"))
+        // Citra (3DS): touches act as the stylus; split across displays it draws top/bottom, otherwise
+        // a big top screen beside a small touch screen in landscape, stacked when held upright.
+        "citra" -> {
+            val split = wantsDual() && Displays.others(this, currentDisplayId()).isNotEmpty()
+            val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+            arrayOf(
+                Variable("citra_touch_touchscreen", "enabled"),
+                Variable("citra_mouse_touchscreen", "disabled"),
+                Variable("citra_layout_option", if (split || portrait) "Default Top-Bottom Screen" else "Large Screen, Small Screen"),
+                Variable("citra_resolution_factor", "2x"),
+                Variable("citra_use_hw_shader_cache", "enabled"),
+            )
+        }
         "desmume" -> arrayOf(Variable("desmume_pointer_type", "touch"))
         "genesis_plus_gx" -> arrayOf(Variable("genesis_plus_gx_bram", "per game"))
         "pcsx_rearmed" -> arrayOf(Variable("pcsx_rearmed_drc", "enabled"))

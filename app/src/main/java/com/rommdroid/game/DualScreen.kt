@@ -20,44 +20,59 @@ import android.view.SurfaceView
 import android.view.View
 
 /**
- * Nintendo DS on two screens. The DS core draws both screens stacked (Top/Bottom, no gap) into
- * a small off-screen surface; after each frame that surface is copied and each half is drawn on
- * its own display. Touches on the touch-screen half are passed back to the game.
+ * Nintendo DS / 3DS on two screens. The core draws both screens stacked (top above bottom, no gap)
+ * into a small off-screen surface; after each frame that surface is copied and each screen is drawn
+ * on its own display. Touches on the touch screen are passed back to the game.
  */
-object DsLayout {
-    const val WIDTH = 256
-    const val HEIGHT = 384 // two 256x192 screens, no gap
-    /** Buffer size for the hidden render surface (2x for clean scaling). */
-    const val BUFFER_W = WIDTH * 2
-    const val BUFFER_H = HEIGHT * 2
+data class DualGeometry(
+    /** Size of the stacked frame the core draws, in pixels at 1x. */
+    val frameW: Int, val frameH: Int,
+    /** Where each screen sits in that frame, as fractions (left, top, right, bottom). */
+    val top: RectF, val bottom: RectF,
+    /** Size of the hidden render surface (larger for a sharper picture). */
+    val bufferW: Int, val bufferH: Int,
+) {
+    fun rect(bottomScreen: Boolean) = if (bottomScreen) bottom else top
+    /** Width/height of one screen, e.g. 4:3 for the DS, 5:3 for the 3DS top screen. */
+    fun aspect(bottomScreen: Boolean) = rect(bottomScreen).let { (it.width() * frameW) / (it.height() * frameH) }
 
-    /** Largest 4:3 rectangle centred in a [w]x[h] view. */
-    fun fit(w: Int, h: Int): RectF {
-        val aspect = 4f / 3f
-        return if (w.toFloat() / h > aspect) {
+    companion object {
+        /** Two 256x192 screens. */
+        val DS = DualGeometry(256, 384, RectF(0f, 0f, 1f, 0.5f), RectF(0f, 0.5f, 1f, 1f), 512, 768)
+        /** 400x240 top screen, 320x240 bottom screen centred under it (Citra's top/bottom layout). */
+        val N3DS = DualGeometry(400, 480, RectF(0f, 0f, 1f, 0.5f), RectF(0.1f, 0.5f, 0.9f, 1f), 800, 960)
+    }
+}
+
+object DsLayout {
+    /** Largest rectangle of the given [aspect] (width/height) centred in a [w]x[h] view. */
+    fun fit(w: Int, h: Int, aspect: Float = 4f / 3f): RectF =
+        if (w.toFloat() / h > aspect) {
             val dw = h * aspect
             RectF((w - dw) / 2f, 0f, (w + dw) / 2f, h.toFloat())
         } else {
             val dh = w / aspect
             RectF(0f, (h - dh) / 2f, w.toFloat(), (h + dh) / 2f)
         }
-    }
 
     /**
-     * Maps a point on a screen-half view to the full stacked frame, as fractions 0..1.
+     * Maps a point on a screen view to the full stacked frame, as fractions 0..1.
      * Returns null when the point is outside the drawn screen.
      */
-    fun toFrame(x: Float, y: Float, drawn: RectF, bottomHalf: Boolean): Pair<Float, Float>? {
+    fun toFrame(x: Float, y: Float, drawn: RectF, screen: RectF): Pair<Float, Float>? {
         if (!drawn.contains(x, y)) return null
         val nx = (x - drawn.left) / drawn.width()
         val ny = (y - drawn.top) / drawn.height()
-        return nx to (if (bottomHalf) 0.5f + ny * 0.5f else ny * 0.5f)
+        return (screen.left + nx * screen.width()) to (screen.top + ny * screen.height())
     }
 }
 
-/** Draws one half (top or bottom DS screen) of the latest frame, letterboxed to 4:3. */
+/** Draws one screen (top or bottom) of the latest frame, letterboxed to that screen's shape. */
 @SuppressLint("ViewConstructor")
-class ScreenSliceView(context: Context, var bottomHalf: Boolean, private val smooth: Boolean) : View(context) {
+class ScreenSliceView(
+    context: Context, var bottomHalf: Boolean, private val smooth: Boolean,
+    private val geometry: DualGeometry = DualGeometry.DS,
+) : View(context) {
     private var frame: Bitmap? = null
     private val paint = Paint().apply { isFilterBitmap = smooth }
     private val src = Rect()
@@ -69,19 +84,19 @@ class ScreenSliceView(context: Context, var bottomHalf: Boolean, private val smo
 
     fun show(bitmap: Bitmap) { frame = bitmap; postInvalidateOnAnimation() }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { drawn = DsLayout.fit(w, h) }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { drawn = DsLayout.fit(w, h, geometry.aspect(bottomHalf)) }
 
     override fun onDraw(canvas: Canvas) {
         val b = frame ?: return
-        val half = b.height / 2
-        src.set(0, if (bottomHalf) half else 0, b.width, if (bottomHalf) b.height else half)
+        val r = geometry.rect(bottomHalf)
+        src.set((r.left * b.width).toInt(), (r.top * b.height).toInt(), (r.right * b.width).toInt(), (r.bottom * b.height).toInt())
         canvas.drawBitmap(b, src, drawn, paint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val cb = onTouchFrame ?: return false
-        val p = DsLayout.toFrame(event.x, event.y, drawn, bottomHalf)
+        val p = DsLayout.toFrame(event.x, event.y, drawn, geometry.rect(bottomHalf))
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
                 if (p != null) cb(MotionEvent.ACTION_MOVE, p.first, p.second) else cb(MotionEvent.ACTION_UP, 0f, 0f)
@@ -104,8 +119,8 @@ class DsSecondScreen(outer: Context, display: Display, val slice: ScreenSliceVie
  * Copies each rendered frame out of the hidden render surface (PixelCopy, Android 7+) into one of
  * two bitmaps, alternating so a view never draws a bitmap while it's being written.
  */
-class FrameMirror(private val source: SurfaceView, private val onFrame: (Bitmap) -> Unit) {
-    private val bitmaps = Array(2) { Bitmap.createBitmap(DsLayout.BUFFER_W, DsLayout.BUFFER_H, Bitmap.Config.ARGB_8888) }
+class FrameMirror(private val source: SurfaceView, geometry: DualGeometry = DualGeometry.DS, private val onFrame: (Bitmap) -> Unit) {
+    private val bitmaps = Array(2) { Bitmap.createBitmap(geometry.bufferW, geometry.bufferH, Bitmap.Config.ARGB_8888) }
     private var next = 0
     private var pending = false
     private val handler = Handler(Looper.getMainLooper())

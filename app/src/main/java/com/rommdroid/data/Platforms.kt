@@ -128,8 +128,8 @@ object Platforms {
             aliases = setOf("3ds", "nintendo-3ds", "n3ds", "new-nintendo-3ds"),
             primary = 0xFF0B4F6C, secondary = 0xFF13739B, accent = 0xFFE53935,
             formFactor = FormFactor.DUAL_SCREEN, pad = PadStyle.N3DS, media = MediaStyle.CARD_DS, bits = "3D",
-            coreNote = "Runs best in a dedicated 3DS emulator app (e.g. Azahar). The built-in core is experimental.",
-            builtInByDefault = false,
+            coreNote = "Runs in RomMDroid with the Citra core (needs OpenGL ES 3.2; best on recent devices such as Snapdragon 8-series). " +
+                "Games must be decrypted (.3ds/.cci/.cxi/.3dsx). You can still pick another emulator app in Settings → Emulators.",
         ),
         Platform(
             id = "psx", name = "PlayStation", shortName = "PS1", maker = "Sony", year = 1994,

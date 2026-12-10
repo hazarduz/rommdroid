@@ -129,10 +129,18 @@ object PadLayouts {
                 shoulders(RetroKeys.L to "L", RetroKeys.R to "R")
                 startSelect()
             }
-            PadStyle.NDS, PadStyle.N3DS -> {
+            PadStyle.NDS -> {
                 dpad()
                 diamond(colors = intArrayOf(GREY, GREY, GREY, GREY), labels = arrayOf("X", "A", "B", "Y"), keys = intArrayOf(RetroKeys.X, RetroKeys.A, RetroKeys.B, RetroKeys.Y))
-                if (style == PadStyle.N3DS) shoulders(RetroKeys.L to "L", RetroKeys.R to "R", RetroKeys.L2 to "ZL", RetroKeys.R2 to "ZR") else shoulders(RetroKeys.L to "L", RetroKeys.R to "R")
+                shoulders(RetroKeys.L to "L", RetroKeys.R to "R")
+                startSelect()
+            }
+            PadStyle.N3DS -> {
+                // Circle pad (analog) above a smaller D-pad, as on the console.
+                list += PadElement.Stick(left, cx, cy - (if (portrait) 30f else 90f), radius = 60f)
+                list += PadElement.DPad(left, cx - (if (portrait) 46f else 0f), cy + (if (portrait) 100f else 40f) , radius = 46f)
+                diamond(colors = intArrayOf(GREY, GREY, GREY, GREY), labels = arrayOf("X", "A", "B", "Y"), keys = intArrayOf(RetroKeys.X, RetroKeys.A, RetroKeys.B, RetroKeys.Y))
+                shoulders(RetroKeys.L to "L", RetroKeys.R to "R", RetroKeys.L2 to "ZL", RetroKeys.R2 to "ZR")
                 startSelect()
             }
             PadStyle.PSX -> {

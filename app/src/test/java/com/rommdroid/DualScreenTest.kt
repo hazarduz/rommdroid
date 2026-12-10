@@ -30,11 +30,23 @@ class DualScreenTest {
     }
 
     @Test fun mapsTouchesOnTheBottomScreenIntoTheStackedFrame() {
+        val ds = com.rommdroid.game.DualGeometry.DS
         val drawn = DsLayout.fit(400, 300)
-        assertEquals(0.5f to 0.75f, DsLayout.toFrame(200f, 150f, drawn, bottomHalf = true))
-        assertEquals(0f to 0.5f, DsLayout.toFrame(0f, 0f, drawn, bottomHalf = true))
-        assertEquals(0.5f to 0.25f, DsLayout.toFrame(200f, 150f, drawn, bottomHalf = false))
-        assertNull(DsLayout.toFrame(200f, 400f, drawn, bottomHalf = true))
+        assertEquals(0.5f to 0.75f, DsLayout.toFrame(200f, 150f, drawn, ds.bottom))
+        assertEquals(0f to 0.5f, DsLayout.toFrame(0f, 0f, drawn, ds.bottom))
+        assertEquals(0.5f to 0.25f, DsLayout.toFrame(200f, 150f, drawn, ds.top))
+        assertNull(DsLayout.toFrame(200f, 400f, drawn, ds.bottom))
+    }
+
+    @Test fun threeDsScreensHaveTheirOwnShapes() {
+        val g = com.rommdroid.game.DualGeometry.N3DS
+        assertEquals(5f / 3f, g.aspect(false), 0.001f) // 400x240 top screen
+        assertEquals(4f / 3f, g.aspect(true), 0.001f)  // 320x240 touch screen
+        // The touch screen is narrower and centred: its left edge is 10% into the frame.
+        val drawn = DsLayout.fit(1080, 1240, g.aspect(true))
+        assertEquals(0.5f, DsLayout.toFrame(540f, 620f, drawn, g.bottom)!!.first, 0.001f)
+        assertEquals(0.75f, DsLayout.toFrame(540f, 620f, drawn, g.bottom)!!.second, 0.001f)
+        assertEquals(0.1f, DsLayout.toFrame(drawn.left, 620f, drawn, g.bottom)!!.first, 0.001f)
     }
 
     @Test fun sliceViewReportsTouchesAndLifts() {
