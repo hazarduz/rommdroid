@@ -350,7 +350,7 @@ class ScreenshotTest {
         )
         Phone("settings") {
             Box(Modifier.padding(16.dp)) {
-                com.rommdroid.ui.screens.Card("App updates", Retro.Mint) { com.rommdroid.ui.PatchNotesList(notes, "0.14.0", openFirstForPreview = true) }
+                com.rommdroid.ui.screens.Card("App updates", Retro.Mint) { com.rommdroid.ui.PatchNotesList(notes, "0.14.0", openPreviousForPreview = true) }
             }
         }
     }

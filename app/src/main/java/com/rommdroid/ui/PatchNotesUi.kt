@@ -15,17 +15,31 @@ import com.rommdroid.ui.components.PixelChip
 import com.rommdroid.ui.theme.Retro
 import com.rommdroid.update.PatchNote
 
-/** Every version's patch notes, newest first, each folded until tapped. */
+/**
+ * Patch notes, newest first: the latest version on its own, every older one folded away under
+ * "Previous updates". Each version is itself folded until tapped.
+ */
 @Composable
-fun PatchNotesList(notes: List<PatchNote>, installed: String, openFirstForPreview: Boolean = false) {
+fun PatchNotesList(notes: List<PatchNote>, installed: String, openFirstForPreview: Boolean = false, openPreviousForPreview: Boolean = false) {
     if (notes.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        notes.forEach { n ->
-            Collapsible("patch-${n.version}", "v${n.version}", level = 1, initiallyOpen = openFirstForPreview && n == notes.first(), color = if (n.version == installed) Retro.Mint else Retro.Ink,
-                tag = if (n.version == installed) ({ PixelChip("Installed", Retro.Mint) }) else null) {
-                PatchNoteText(n.text)
+        NoteRow(notes.first(), installed, openFirstForPreview)
+        val older = notes.drop(1)
+        if (older.isNotEmpty()) {
+            Collapsible("patch-previous", "Previous updates", level = 1, trailing = older.size.toString(), color = Retro.InkDim, initiallyOpen = openPreviousForPreview) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    older.forEach { NoteRow(it, installed, false, level = 2) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun NoteRow(n: PatchNote, installed: String, open: Boolean, level: Int = 1) {
+    Collapsible("patch-${n.version}", "v${n.version}", level = level, initiallyOpen = open, color = if (n.version == installed) Retro.Mint else Retro.Ink,
+        tag = if (n.version == installed) ({ PixelChip("Installed", Retro.Mint) }) else null) {
+        PatchNoteText(n.text)
     }
 }
 
