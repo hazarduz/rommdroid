@@ -187,6 +187,7 @@ fun UpdateSettings(
     onCheck: () -> Unit,
     onInstall: (AppRelease) -> Unit,
     onAllow: () -> Unit,
+    patchNotes: List<com.rommdroid.update.PatchNote> = emptyList(),
 ) {
     Column {
         Text("Installed version $currentVersion. New versions are published as releases of github.com/$repo and installed from inside the app.",
@@ -228,6 +229,11 @@ fun UpdateSettings(
                 release != null && (state is UpdateState.Available || state is UpdateState.Failed) ->
                     PixelButton("Install ${release.version}", { onInstall(release) }, Modifier.weight(1f), color = Color(0xFF0F7A66), height = 44.dp)
             }
+        }
+        if (patchNotes.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text("PATCH NOTES", fontFamily = LabelFont, fontSize = 11.sp, color = Retro.InkDim, modifier = Modifier.padding(bottom = 6.dp))
+            PatchNotesList(patchNotes, currentVersion)
         }
     }
 }

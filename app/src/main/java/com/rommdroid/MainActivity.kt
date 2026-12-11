@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -73,6 +74,7 @@ private val tabs = listOf(
     Tab("home", "Home", Icons.Filled.Home),
     Tab("systems", "Systems", Icons.Filled.Apps),
     Tab("search", "Search", Icons.Filled.Search),
+    Tab("downloads", "Downloads", Icons.Filled.Download),
     Tab("settings", "Settings", Icons.Filled.Settings),
 )
 
@@ -231,11 +233,24 @@ class MainActivity : ComponentActivity() {
                                     com.rommdroid.ui.screens.OnDeviceScreen(lib, onBack = { nav.popBackStack() }) { nav.navigate("game/${Uri.encode(it.key)}") }
                                 }
                                 composable("systems") { SystemsScreen(lib) { nav.navigate("platform/${it.id}") } }
+                                composable("downloads") {
+                                    com.rommdroid.ui.DownloadsScreen(lib,
+                                        onGame = { nav.navigate("game/${Uri.encode(it.key)}") },
+                                        onCancel = vm.repo::cancelDownload,
+                                        onResume = { askForNotifications(); vm.repo.download(it) },
+                                        onRemove = vm.repo::deleteDownload)
+                                }
                                 composable("search") { SearchScreen(lib) { nav.navigate("game/${Uri.encode(it.key)}") } }
                                 composable("settings") {
-                                    val bios = remember(biosVersion.value, lib.biosVersion) {
-                                        vm.repo.files.systemDir.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.map { it.relativeTo(vm.repo.files.systemDir).path }.sorted().toList()
+                                    val sys = vm.repo.files.systemDir
+                                    // BIOS files: the top of the BIOS folder plus the 3DS keys (not the emulators' own data folders).
+                                    val localBios = remember(biosVersion.value, lib.biosVersion) {
+                                        (sys.listFiles().orEmpty().filter { it.isFile } + File(sys, "citra/sysdata").listFiles().orEmpty().filter { it.isFile })
+                                            .filter { !it.name.endsWith(".part") && !it.name.startsWith(".") }
+                                            .map { com.rommdroid.ui.LocalBios(it.relativeTo(sys).path, it.length()) }
                                     }
+                                    val bios = localBios.map { it.path }.sorted()
+                                    val patchNotes = remember { com.rommdroid.update.PatchNotes.load(this@MainActivity) }
                                     val scope = androidx.compose.runtime.rememberCoroutineScope()
                                     SettingsScreen(
                                         settings, lib, cores, vm.cores.abi, bios,
@@ -244,14 +259,15 @@ class MainActivity : ComponentActivity() {
                                         onDownloadCore = { vm.downloadCore(it) }, onDeleteCore = vm::deleteCore,
                                         onSyncNow = vm::refresh, onClearArtwork = vm.repo::clearArtwork,
                                         homeLayout = { com.rommdroid.ui.HomeLayoutSettings(settings) { nav.navigate("arrangehome") } },
-                                        rommBios = if (settings.rommConfigured) ({
-                                            com.rommdroid.ui.RommBiosSection(
-                                                lib, settings, vm.repo::platformOf, vm.repo::isInstalled,
+                                        rommBios = {
+                                            com.rommdroid.ui.BiosFilesSection(
+                                                lib, settings, localBios, vm.repo::platformOf, vm.repo::isInstalled,
                                                 onDownload = { vm.repo.downloadFirmwareInBackground(it) },
                                                 onExport = { scope.launch { vm.repo.exportFirmware() } },
+                                                onImport = { pickBios.launch(arrayOf("*/*")) },
                                                 onUpdate = vm::updateSettings,
                                             )
-                                        }) else null,
+                                        },
                                         screens = {
                                             val second = remember(settings) { com.rommdroid.game.Displays.second(this@MainActivity)?.let { com.rommdroid.game.Displays.info(it) } }
                                             com.rommdroid.ui.ScreensSettings(settings, second, vm::updateSettings)
@@ -273,6 +289,7 @@ class MainActivity : ComponentActivity() {
                                             com.rommdroid.ui.UpdateSettings(
                                                 update, vm.updates.currentVersion, vm.updates.repo, autoUpdate, vm::setAutoUpdateCheck,
                                                 { vm.checkForUpdates() }, vm::installUpdate, { startActivity(vm.updates.permissionIntent()) },
+                                                patchNotes = patchNotes,
                                             )
                                         },
                                     )
@@ -421,7 +438,7 @@ internal fun BottomNav(route: String?, onSelect: (String) -> Unit) {
             NavigationBarItem(
                 selected = route == t.route, onClick = { onSelect(t.route) },
                 icon = { Icon(t.icon, t.label) },
-                label = { Text(t.label.uppercase(), fontFamily = LabelFont, fontSize = 10.sp) },
+                label = { Text(t.label.uppercase(), fontFamily = LabelFont, fontSize = 9.sp, maxLines = 1, softWrap = false) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = Retro.Night, indicatorColor = Retro.Mint, selectedTextColor = Retro.Mint, unselectedIconColor = Retro.InkDim, unselectedTextColor = Retro.InkDim),
             )
         }
@@ -435,7 +452,7 @@ internal fun SideNav(route: String?, onSelect: (String) -> Unit) {
             NavigationRailItem(
                 selected = route == t.route, onClick = { onSelect(t.route) },
                 icon = { Icon(t.icon, t.label) },
-                label = { Text(t.label.uppercase(), fontFamily = LabelFont, fontSize = 10.sp) },
+                label = { Text(t.label.uppercase(), fontFamily = LabelFont, fontSize = 9.sp, maxLines = 1, softWrap = false) },
                 colors = NavigationRailItemDefaults.colors(selectedIconColor = Retro.Night, indicatorColor = Retro.Mint, selectedTextColor = Retro.Mint, unselectedIconColor = Retro.InkDim, unselectedTextColor = Color(0xFF9A98B3)),
             )
         }

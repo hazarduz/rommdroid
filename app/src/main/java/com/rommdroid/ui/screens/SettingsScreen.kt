@@ -234,12 +234,13 @@ fun SettingsScreen(
         }
         item {
             Card("BIOS files", Retro.Violet) {
+              if (rommBios != null) rommBios() else {
                 Text("Optional for most systems. PlayStation: scph5501.bin. Mega-CD: bios_CD_U.bin / bios_CD_E.bin / bios_CD_J.bin. Nintendo DS (optional): bios7.bin, bios9.bin, firmware.bin.", style = MaterialTheme.typography.bodySmall, color = Retro.InkDim)
                 Spacer(Modifier.height(8.dp))
                 biosFiles.forEach { Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Filled.Memory, null, tint = Retro.Violet, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(it, style = MaterialTheme.typography.bodySmall) } }
                 Spacer(Modifier.height(8.dp))
                 PixelButton("Import BIOS", onImportBios, color = Retro.PanelHi, icon = Icons.Filled.Memory, height = 44.dp)
-                if (rommBios != null) { Spacer(Modifier.height(16.dp)); rommBios() }
+              }
             }
         }
         if (retroAchievements != null) item { Card("RetroAchievements", Retro.Amber) { retroAchievements() } }

@@ -22,8 +22,8 @@ android {
         applicationId = "com.rommdroid"
         minSdk = 24
         targetSdk = 35
-        versionCode = 27
-        versionName = "0.14.0"
+        versionCode = 28
+        versionName = "0.15.0"
         vectorDrawables.useSupportLibrary = true
         // GitHub repository whose releases the in-app updater installs from ("" turns updates off).
         val updateRepo = (project.findProperty("updateRepo") as String?) ?: "hazarduz/rommdroid"
@@ -77,6 +77,8 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         jniLibs.useLegacyPackaging = true
     }
+    // Patch notes (docs/release-notes/*.md) ship inside the app for Settings → App updates.
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/patchnotes"))
 }
 
 dependencies {
@@ -114,3 +116,9 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+val copyPatchNotes by tasks.registering(Copy::class) {
+    from(rootProject.file("docs/release-notes")) { include("*.md") }
+    into(layout.buildDirectory.dir("generated/patchnotes/patch-notes"))
+}
+tasks.named("preBuild") { dependsOn(copyPatchNotes) }

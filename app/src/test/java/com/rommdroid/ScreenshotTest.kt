@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -321,13 +322,43 @@ class ScreenshotTest {
             com.rommdroid.data.RommFirmware(3, 2, "gba_bios.bin", 16384, null, true),
             com.rommdroid.data.RommFirmware(4, 3, "aes_keys.txt", 1200, null, false),
             com.rommdroid.data.RommFirmware(5, 4, "SCPH-70012_BIOS_V12_USA_200.BIN", 4194304, null, false),
+            com.rommdroid.data.RommFirmware(6, 4, "SCPH-39001_BIOS_V7_USA_160.BIN", 4194304, null, false),
         )
         val plats = mapOf(1 to "psx", 2 to "gba", 3 to "3ds", 4 to "ps2")
+        val local = listOf(com.rommdroid.ui.LocalBios("scph5501.bin", 524288), com.rommdroid.ui.LocalBios("bios_CD_U.bin", 131072), com.rommdroid.ui.LocalBios("bios7.bin", 16384))
         Box(Modifier.fillMaxSize().retroBackdrop().padding(16.dp)) {
-            com.rommdroid.ui.RommBiosSection(
-                lib.copy(firmware = fw, biosBusy = setOf(3)), settings,
-                { com.rommdroid.data.Platforms.byId(plats[it.rommPlatformId] ?: "") }, { it.id == 1 || it.id == 4 }, {}, {}, {},
-            )
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                com.rommdroid.ui.BiosFilesSection(
+                    lib.copy(firmware = fw, biosBusy = setOf(6)), settings, local,
+                    { com.rommdroid.data.Platforms.byId(plats[it.rommPlatformId] ?: "") }, { it.id == 1 || it.id == 4 }, {}, {}, {}, {},
+                    openForPreview = true,
+                )
+            }
+        }
+    }
+    @Test fun biosCollapsed() = shot("08d_bios_collapsed") {
+        val fw = listOf(com.rommdroid.data.RommFirmware(1, 1, "scph5501.bin", 524288, null, true), com.rommdroid.data.RommFirmware(5, 4, "ps2.bin", 4194304, null, false))
+        Box(Modifier.fillMaxSize().retroBackdrop().padding(16.dp)) {
+            com.rommdroid.ui.BiosFilesSection(lib.copy(firmware = fw), settings, emptyList(),
+                { com.rommdroid.data.Platforms.byId(if (it.rommPlatformId == 1) "psx" else "ps2") }, { it.id == 1 }, {}, {}, {}, {})
+        }
+    }
+    @Test fun patchNotes() = shot("20b_patch_notes") {
+        val notes = listOf(
+            com.rommdroid.update.PatchNote("0.14.0", "Move a game to the other screen.\n\n- The pause menu has \"Move to the other screen\".\n- The screen it leaves goes black."),
+            com.rommdroid.update.PatchNote("0.13.0", "Landscape game pages."), com.rommdroid.update.PatchNote("0.12.2", "PlayStation fixes."),
+        )
+        Phone("settings") {
+            Box(Modifier.padding(16.dp)) {
+                com.rommdroid.ui.screens.Card("App updates", Retro.Mint) { com.rommdroid.ui.PatchNotesList(notes, "0.14.0", openFirstForPreview = true) }
+            }
+        }
+    }
+    @Test fun downloads() = shot("40_downloads") {
+        val a = lib.romm[0]; val b = lib.romm[1]
+        Phone("downloads") {
+            com.rommdroid.ui.DownloadsScreen(lib.copy(downloads = mapOf(a.key to 0.37f), partial = mapOf(b.key to 0.62f),
+                downloadErrors = mapOf(b.key to "Connection dropped at 62%. Tap resume to carry on.")), {}, {}, {}, {})
         }
     }
     @Test fun biosPicker() = shot("08c_bios_picker") {
